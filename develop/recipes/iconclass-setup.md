@@ -57,10 +57,27 @@ services.AddIconclassServices(options =>
 
 > Every setting can be overridden with environment variables (e.g. in a Docker compose script), such as `ConnectionStrings__Iconclass`, `Iconclass__DataDirectory` and `Iconclass__Languages__0`.
 
-▶️ (4) to seed the database, you typically download Iconclass data files into the specified seed directory (see below) or manually do it via the [CLI tool](https://github.com/vedph/iconclass-api/releases) with a command like:
+▶️ (4) to seed the database, you typically download Iconclass data files into the specified seed directory (see below), or manually do it via the [CLI tool](https://github.com/vedph/iconclass-api/releases) with commands like:
 
 ```sh
-icocl import /data/iconclass
+# download icocl CLI under tools/icocl (update version accordingly)
+mkdir tools
+cd tools
+mkdir icocl
+wget https://github.com/vedph/iconclass-api/releases/download/v.0.0.1/v.0.0.1-linux-x64.tar.gz
+tar -xzf archive.tar.gz && rm archive.tar.gz
+mv v.0.0.1-linux-x64/* .
+chmod +x icocl
+cd ..
+
+# download Iconclass GitHub to get data for seeding
+mkdir iconclass-data
+cd iconclass-data
+git clone https://github.com/iconclass/data
+cd ..
+
+# seed data (remember to add iconclass connection string to docker-compose!)
+./icocl/icocl import iconclass-data
 ```
 
 ▶️ (5) in your `docker-compose.yml` script for the API service, remember to override the connection string and properly set the Iconclass initialization delay if needed. Also add a volume for seeding data at API startup if you do not do it manually:
@@ -81,7 +98,7 @@ icocl import /data/iconclass
 ▶️ (1) add NPM packages:
 
 ```sh
-pnpm i @myrmidon/iconclass-api @myrmidon/iconclass-builder @myrmidon/iconclass-parser @myrmidon/iconclass-ui
+pnpm i @myrmidon/iconclass-api @myrmidon/iconclass-builder @myrmidon/iconclass-parser @myrmidon/iconclass-ui @myrmidon/cadmus-refs-iconclass-lookup
 ```
 
 ▶️ (2) add to `app.ts` the lookup provider configuration:
@@ -98,7 +115,7 @@ export class App {
   // ...
   private configureLookup(storage: RamStorageService): void {
     storage.store(LOOKUP_CONFIGS_KEY, [
-      // ICONCLASS
+      // Iconclass
       {
         name: 'Iconclass',
         iconUrl: '/img/iconclass128.png',
