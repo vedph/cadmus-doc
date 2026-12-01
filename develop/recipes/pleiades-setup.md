@@ -119,9 +119,7 @@ private configureLookup(storage: RamStorageService): void {
 }
 ```
 
-▶️ (5) add the [Pleiades icon](https://github.com/vedph/cadmus-bricks-shell-v3/blob/master/public/img/pleiades128.png) referenced by the above code to your app's `public/img` folder.
-
-▶️ (6) if you create a Docker image with NGINX, ensure that it is configured to avoid long-term cache for MapLibre worker files, or you might get worker load errors when trying to use Maplibre:
+▶️ (5) if you create a Docker image with **NGINX**, ensure that it is configured to avoid long-term cache for MapLibre worker files, or you might get worker load errors when trying to use Maplibre:
 
 ```conf
 user nginx;
@@ -183,3 +181,45 @@ http {
 ```
 
 > 💡 For Maplibre setup you can also see <https://github.com/vedph/cadmus-geo-shell/blob/master/maplibre-setup.md>.
+
+▶️ (6) in your `docker-compose.yml`, **add PostGIS and integrate the API** in your API service:
+
+```yml
+services:
+  # PostGIS
+  cadmus-__PRJ__-pgis:
+    image: postgis/postgis
+    container_name: cadmus-__PRJ__-pgis
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=postgres
+    ports:
+      - 127.0.0.1:5433:5432
+    # required by the API's depends_on condition service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - pgis-vol:/var/lib/postgresql
+    networks:
+      - cadmus-__PRJ__-network
+
+    # Cadmus __PRJ__ API
+    cadmus-__PRJ__-api:
+      # ...
+      depends_on:
+        # ...
+        - cadmus-__PRJ__-postgis
+      environment:
+        # ...
+        - CONNECTIONSTRINGS__PLEIADES=Server=cadmus-__PRJ__-pgis;port=5432;Database=pleiades;User Id=postgres;Password=postgres;Include Error Detail=True
+      volumes:
+        # copy bin dumps into ./pleiades-data
+        - ./pleiades-data:/var/pleiades:ro
+
+volumes:
+  pgis-vol:
+```
