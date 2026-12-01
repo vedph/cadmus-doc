@@ -654,7 +654,8 @@ You can add Docker support to create an image of your frontend app. Use as templ
 - 📁 [Dockerfile](https://github.com/vedph/cadmus-shell-v3/blob/master/Dockerfile) using NGINX to serve the Angular app:
 
 ```dockerfile
-FROM nginx:alpine
+# TODO: use latest version
+FROM nginx:1.31.10-alpine
 
 COPY nginx.conf /etc/nginx/nginx.conf
 RUN rm /etc/nginx/conf.d/default.conf

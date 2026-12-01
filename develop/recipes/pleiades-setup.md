@@ -7,128 +7,57 @@ nav_order: 3
 
 # Setup Pleiades
 
-To setup [Pleiades](https://pleiades.stoa.org) lookup and search, you need to add the Pleiades API service to the backend stack (unless you plan to host it elsewhere) and then simply configure the frontend app similarly to any other API lookup.
+To setup [Pleiades](https://pleiades.stoa.org) lookup and search, you can either use a separate API service (using the Pleiades API Docker image) or integrate its endpoints in your own API. Here we show the latter approach, which is more integrated and spares an additional service in the stack.
 
 The Pleiades project integrated in Cadmus (but also usable as a standalone resource) contains the logic to import the downloadable JSON document with all data into a GIS-enabled Postgis database and an API to support lookup and extensive search.
 
+## Prerequisite
+
+You must have the binary dump of the Pleiades database. If you need to create it:
+
+1. download JSON data from the [official repository](http://atlantides.org/downloads/pleiades/json/).
+2. use the [provided CLI tool](https://github.com/vedph/pleiades-api/releases) to import it into a PostgreSQL PostGIS database and then dump it, e.g.:
+
+    ```sh
+    ./pleitool import-graph c:/users/dfusi/desktop/pleiades-places.json
+    ./pleitool index c:/users/dfusi/desktop/pleiades-profile.json -c
+    ./pleitool pop-spatial
+    ./pleitool export c:/users/dfusi/desktop/dump
+    ```
+
+3. in the app server host, copy the dump binary files into a subfolder named `pleiades-data`, placed in the same folder of your `docker-compose.yml`. This way, the next time your API starts (once its Docker image has been updated) it will automatically recreate the Pleiades database.
+
 ## Backend
 
-To host the Pleiades backend in your Cadmus stack, you must add two services:
+▶️ (1) **add package** `Pleiades.Api.Controllers` to your API.
 
-- a PostgreSQL PostGIS-enabled service.
-- the [Pleiades API](https://github.com/vedph/pleiades-api).
+▶️ (2) in your API `Program.cs`, **add the Pleiades services**:
 
-▶️ Add services like in this example `docker-compose.yml`:
+```cs
+using Pleiades.Api.Controllers;
 
-- **localhost example**:
+private static void ConfigureAppServices(IServiceCollection services,
+    IConfiguration config)
+{
+    // ...
 
-```yml
-  pleiades-pgsql:
-    image: postgis/postgis
-    container_name: pleiades-pgsql
-    restart: unless-stopped
-    environment:
-      - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=postgres
-      - POSTGRES_DB=postgres
-    ports:
-      # pick any port on the host side, here 5434
-      - 127.0.0.1:5434:5432
-    # uncomment volume to persist data beyond container lifetime
-    #volumes:
-    #  - pleiades-vol:/var/lib/postgresql
-
-  # Pleiades API
-  pleiades-api:
-    image: vedph2020/pleiades-api:3.0.2
-    container_name: pleiades-api
-    restart: unless-stopped
-    ports:
-      - 127.0.0.1:29139:8080
-    depends_on:
-      - pleiades-pgsql
-    environment:
-      - ASPNETCORE_URLS=http://+:8080
-      - CONNECTIONSTRINGS__DEFAULT=Server=pleiades-pgsql;User ID=postgres;Password=postgres;Port=5434;Database=pleiades;
-      # the seconds delay before database seed starts
-      - SEEDDELAY=30
-    #volumes:
-      # 👉 place dump files in host dump folder here
-      #- ./dump:/var/pleiades
-
-# ... other services ...
-
-#volumes:
-#  pleiades-vol:
+    // Pleiades (section Pleiades, ConnectionStrings:Pleiades; requires
+    // PostGIS; seeded from the binary dumps in Pleiades:DataDirectory)
+    services.AddPleiadesServices(config);
+}
 ```
 
-- **web server example**:
+▶️ (3) in your API `appsettings.json`, **add Pleiades settings** (in this example my PostGIS service is running at port 5433 in localhost):
 
-```yml
-services:
-  # Postgis
-  pleiades-pgsql:
-    image: postgis/postgis
-    container_name: pleiades-pgsql
-    restart: unless-stopped
-    environment:
-      - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=postgres
-      - POSTGRES_DB=postgres
-    ports:
-      # pick any port on the host side, here 5434
-      - 127.0.0.1:5434:5432
-    volumes:
-      - pleiades-vol:/var/lib/postgresql
-
-  # Pleiades API
-  pleiades-api:
-    image: vedph2020/pleiades-api:3.0.2
-    container_name: pleiades-api
-    restart: unless-stopped
-    ports:
-      # pick any port on the host side, here 29139
-      - 127.0.0.1:29139:8080
-    depends_on:
-      - pleiades-pgsql
-    environment:
-      - ASPNETCORE_URLS=http://+:8080
-      # note 5432 despite the host-side mapped 5434
-      - CONNECTIONSTRINGS__DEFAULT=User ID=postgres;Password=postgres;Host=pleiades-pgsql;Port=5432;Database=pleiades;
-      # 👉 add your client origin(s) here, e.g.:
-      - ALLOWEDORIGINS__0=https://cadmus-bricks-v3.fusi-soft.com
-      # the seconds delay before database seed starts
-      - SEEDDELAY=30
-      - DATA__SOURCEDIR=/var/pleiades
-    volumes:
-      # 👉 place dump files in host dump folder here
-      - ./dump:/var/pleiades
-
-# ... other services ...
-
-volumes:
-  pleiades-vol:
-```
-
-> 💡 It is a good practice to add `pleiades-api` as an additional `depends_on` item in your consumer Cadmus app.
-
-As explained in the [Pleiades API](https://github.com/vedph/pleiades-api) repository, you will need to:
-
-1. download the latest Pleiades data from the [official site](http://atlantides.org/downloads/pleiades/json/).
-2. create the Pleiades database by importing Pleiades data. You will need the `pleitool` CLI app you can download from [Releases](https://github.com/vedph/pleiades-api/releases) in the Pleiades site.
-3. dump the Pleiades database into binary files for fast restore.
-4. upload these binary files into the `dump` folder of your server, which should be a subfolder of the folder containing your `docker-compose.yml` file. Once done, when you first run the services the API will create and seed the database at startup.
-
-For steps 2-3 here are the sample CLI commands:
-
-```sh
-# pleiades-places.json is the JSON file unzipped from downloaded Pleiades data
-./pleitool import-graph c:/users/dfusi/desktop/pleiades-places.json
-
-# pleiades-profiles.json is from Pleiades API repository
-./pleitool index c:/users/dfusi/desktop/pleiades-profile.json -c
-
-./pleitool pop-spatial
+```json
+"ConnectionStrings": {
+  "Pleiades": "Server=localhost;Port=5433;Database=pleiades;User Id=postgres;Password=postgres;Include Error Detail=True"
+}
+"Pleiades": {
+  "DataDirectory": "/var/pleiades",
+  "EnableAutoInitialization": true,
+  "StopOnInitializationFailure": false
+}
 ```
 
 ## Frontend
@@ -147,7 +76,7 @@ pnpm i @myrmidon/cadmus-refs-lookup @myrmidon/cadmus-refs-pleiades-lookup
 
 ```js
 // local example:
-window.__env.pleiadesUrl = "http://localhost:29139/api/";
+window.__env.pleiadesUrl = "http://localhost:5101/api/";
 
 // remote example:
 window.__env.pleiadesUrl = "https://pleiades-api.fusi-soft.com/api/";
@@ -158,16 +87,19 @@ window.__env.pleiadesUrl = "https://pleiades-api.fusi-soft.com/api/";
 ```ts
 import {
   PLEIADES_LOOKUP_OPTIONS_DIALOG_CONFIG,
+  PLEIADES_QUERY_DIALOG_CONFIG,
   PleiadesLookupOptionsComponent,
+  PleiadesQueryDialogComponent,
   PleiadesRefLookupService,
   PleiadesSearchResult,
 } from '@myrmidon/cadmus-refs-pleiades-lookup';
 
-// in app.ts call configureLookup from your constructor...
+// in app.ts call configureLookup from your constructor
 
 private configureLookup(storage: RamStorageService): void {
     storage.store(LOOKUP_CONFIGS_KEY, [
       // ...
+      // Pleiades
       {
         name: 'Pleiades',
         iconUrl: '/img/pleiades128.png',
@@ -176,17 +108,20 @@ private configureLookup(storage: RamStorageService): void {
         service: inject(PleiadesRefLookupService),
         itemIdGetter: (item: PleiadesSearchResult) => item?.id,
         itemLabelGetter: (item: PleiadesSearchResult) => item?.name,
-        // optional: let users set all the filters in the lookup options
+        // the settings button opens the lookup filters (no place is picked)
         optDialog: PleiadesLookupOptionsComponent,
         optDialogConfig: PLEIADES_LOOKUP_OPTIONS_DIALOG_CONFIG,
-      }
+        // the More button opens the full Pleiades search to pick a place
+        moreDialog: PleiadesQueryDialogComponent,
+        moreDialogConfig: PLEIADES_QUERY_DIALOG_CONFIG,
+      },
     ]);
 }
 ```
 
-> To let users switch from the lookup to the full search, set `[hasMore]="true"` on the lookup and open `PleiadesQueryDialogComponent` on its `moreRequest`. See the [Pleiades brick documentation](https://github.com/vedph/cadmus-bricks-shell-v3/tree/master/projects/myrmidon/cadmus-refs-pleiades-lookup) for more.
+▶️ (5) add the [Pleiades icon](https://github.com/vedph/cadmus-bricks-shell-v3/blob/master/public/img/pleiades128.png) referenced by the above code to your app's `public/img` folder.
 
-▶️ (5) if you create a Docker image with NGINX, ensure that it is configured to avoid long-term cache for MapLibre worker files, or you might get worker load errors when trying to use Maplibre:
+▶️ (6) if you create a Docker image with NGINX, ensure that it is configured to avoid long-term cache for MapLibre worker files, or you might get worker load errors when trying to use Maplibre:
 
 ```conf
 user nginx;
