@@ -66,6 +66,8 @@ In your frontend Cadmus editor:
 
 ▶️ (1) ensure to install the [ngx-maplibre-gl](https://github.com/maplibre/ngx-maplibre-gl) Angular Maplibre wrapper and its dependencies (see <https://github.com/vedph/cadmus-bricks-shell-v3/blob/master/projects/myrmidon/cadmus-refs-pleiades-lookup/README.md>).
 
+> 💡 For Maplibre setup you can also see <https://github.com/vedph/cadmus-geo-shell/blob/master/maplibre-setup.md>.
+
 ▶️ (2) install packages:
 
 ```sh
@@ -179,8 +181,6 @@ http {
   }
 }
 ```
-
-> 💡 For Maplibre setup you can also see <https://github.com/vedph/cadmus-geo-shell/blob/master/maplibre-setup.md>.
 
 ▶️ (6) in your `docker-compose.yml`, **add PostGIS and integrate the API** in your API service:
 
