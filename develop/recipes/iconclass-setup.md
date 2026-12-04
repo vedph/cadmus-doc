@@ -26,17 +26,9 @@ See <https://github.com/vedph/iconclass-api/blob/master/DEVELOPER.md> for detail
 ▶️ (2) add to your API `Program.cs` in `ConfigureAppServices` or wherever you configure application services (configure options as preferred):
 
 ```cs
-// Iconclass
-IConfigurationSection section = config.GetSection("Iconclass");
-services.AddIconclassServices(options =>
-{
-    options.ConnectionString = config.GetConnectionString("Iconclass");
-    options.DataDirectory = section["DataDirectory"];
-    options.Languages = section.GetSection("Languages").Get<string[]>();
-    options.InitializationDelaySeconds =
-        section.GetValue("InitializationDelaySeconds", 0);
-    options.WikidataUserAgent = section["WikidataUserAgent"];
-});
+// Iconclass (section Iconclass, ConnectionStrings:Iconclass; seeded
+// from the data files in Iconclass:DataDirectory)
+services.AddIconclassServices(config);
 ```
 
 ▶️ (3) in `appsettings.json` add Iconclass settings, e.g.:
@@ -50,6 +42,7 @@ services.AddIconclassServices(options =>
     "DataDirectory": "/data/iconclass",
     "Languages": [ "en", "it", "de", "es", "fr" ],
     "InitializationDelaySeconds": 30,
+    "StopOnInitializationFailure": false,
     "EnableWikidata": true,
     "WikidataUserAgent": "MyApp/1.0 (https://example.org; admin@example.org)"
 },
