@@ -578,7 +578,9 @@ export const ITEM_BROWSER_KEYS = {
 - `register-user-page`
 - `reset-password`
 
-💡 If you want statistics, add the statistics page from `edit-frame-stats-page` and its route in `app.routes.ts`:
+Optionally you can add these other pages:
+
+- the **statistics page** from `edit-frame-stats-page` and its route in `app.routes.ts` (this requires `@myrmidon/cadmus-statistics`):
 
 ```ts
   {
@@ -588,7 +590,36 @@ export const ITEM_BROWSER_KEYS = {
   },
 ```
 
-Of course you will then need to add links to this route in your app.
+- the **facets view page** from `facet-graph-page` and its route in `app.routes.ts` (this requires `@myrmidon/cadmus-profile-view`):
+
+```ts
+  // cadmus - profile view
+  {
+    path: 'facets/graph',
+    loadComponent: () =>
+      import('./facet-graph-page/facet-graph-page.component').then(
+        (module) => module.FacetGraphPageComponent,
+      ),
+    canActivate: [jwtGuard],
+  },
+```
+
+You can then add the corresponding menu items in `app.html` as you wish, e.g.:
+
+```html
+<!-- graph menu -->
+<button
+  type="button"
+  mat-button
+  routerLink="/facets/graph"
+  matTooltip="Overview of the defined items and parts"
+>
+  Facets
+</button>
+
+<!-- stats menu -->
+<button type="button" mat-button routerLink="/stats">Stats</button>
+```
 
 ---
 
