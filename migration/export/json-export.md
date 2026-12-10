@@ -446,7 +446,7 @@ Here is a realistic example using a single item with its parts as source. To get
 }
 ```
 
-> This is trimmed for readability: the full dump also repeats each part's metadata inside `content`, and includes several more parts (technique, support, text, language category, Pleiades links...). The [Item.json test asset](https://github.com/vedph/cadmus-core/blob/master/Cadmus.Export.Json.Test/Assets/Item.json) has the complete, untrimmed version, and every mapping below is verified against it.
+> This is trimmed for readability: the full dump also repeats each part's metadata inside `content`, and includes several more parts (technique, support, text, language category, Pleiades links...). The [Item.json test asset](https://github.com/vedph/cadmus-core/blob/master/Cadmus.Export.Json.Test/Assets/Item.json) has the complete, untrimmed version.
 
 The item refers to an inscription; the parts relevant to this example are:
 
