@@ -24,7 +24,7 @@ nav_order: 2
       - [Securing Databases](#securing-databases)
       - [External Databases](#external-databases)
     - [Other Services](#other-services)
-    - [Rate Limiting Environment](#rate-limiting-environment)
+    - [Security Settings](#security-settings)
   - [4. Configure Frontend App](#4-configure-frontend-app)
   - [Updating Services](#updating-services)
   - [Ubuntu Old Kernel and MongoDB](#ubuntu-old-kernel-and-mongodb)
@@ -106,7 +106,6 @@ services:
       - SEED__DELAY=50
       # TODO: set to 0 for no mock data
       - SEED__ITEMCOUNT=100
-      - SERILOG__CONNECTIONSTRING=mongodb://cadmus__PRJ__mongo:27017/{0}-log
       # TODO: change the default user password (same as API below)
       - STOCKUSERS__0__PASSWORD=P4ss-W0rd!
       # TODO: change the secure key
@@ -134,7 +133,6 @@ services:
       - CONNECTIONSTRINGS__DEFAULT=mongodb://cadmus-__PRJ__-mongo:27017/{0}
       - CONNECTIONSTRINGS__AUTH=Server=cadmus-__PRJ__-pgsql;port=5432;Database={0};User Id=postgres;Password=postgres;Include Error Detail=True
       - CONNECTIONSTRINGS__INDEX=Server=cadmus-__PRJ__-pgsql;port=5432;Database={0};User Id=postgres;Password=postgres;Include Error Detail=True
-      - SERILOG__CONNECTIONSTRING=mongodb://cadmus-__PRJ__-mongo:27017/{0}-log
       # TODO: change the default user password
       - STOCKUSERS__0__PASSWORD=P4ss-W0rd!
       # TODO: change the secure key
@@ -190,7 +188,9 @@ mongo-express:
   container_name: mongo-express
   restart: unless-stopped
   ports:
-    - 8082:8081
+    # ⚠️ never expose this without authentication: bind it to localhost only,
+    # and access it via an SSH tunnel
+    - 127.0.0.1:8082:8081
   environment:
     - ME_CONFIG_MONGODB_SERVER=cadmus-__PRJ__-mongo
     - ME_CONFIG_MONGODB_PORT=27017
@@ -268,6 +268,8 @@ In this section you will find information about all the relevant API settings. A
 ▶️ 3. change the default user password ([StockUsers](#stockusers)).
 
 ▶️ 4. change the base API URL for the [frontend app](#4-configure-frontend-app).
+
+▶️ 5. review the [security checklist](security#checklist), which also covers HTTPS, security headers, reverse proxies and network exposure. All the security-related settings are documented in the [security](security) page.
 
 ### Settings and Environment Variables
 
@@ -348,19 +350,22 @@ environment:
 
 ### JWT Key
 
-▶️ 1. Change `Jwt:SecureKey`. The `jwt` object in the configuration contains the configuration for the authentication JWT token. Among its properties, the relevant one is `SecureKey`, which contains a seed for generating the token. This must be a string whose length _must_ be a multiple of 8. Use some long and complex string here; it should at least be 48 characters long; the longer the better. For instance:
+▶️ 1. Change `Jwt:SecureKey`. The `Jwt` object in the configuration contains the configuration for the authentication JWT token. Among its properties, the relevant one is `SecureKey`, the secret key used to sign tokens: anyone knowing it can forge tokens for any user. Use a new random string for each deployment, at least 32 characters long (the API refuses to start with a shorter key); the longer the better. You can generate one with `openssl rand -base64 48`. For instance:
 
 ```yml
 environment:
   - JWT__SECUREKEY=Rh+m(dkh_Rn6DhOD-wKcd;>P=]Q*T}J/MPbnfenDKOL[1y4I_1Oy1JAU./V98Zex
 ```
 
-> ⚠️ Be sure to make this key long enough (48+ characters), or the ASP.NET service will throw an error at startup.
+> ⚠️ Never use the key found in the source code, in the Docker image, or in this documentation.
 
-Other, less relevant settings in the `JWT` section are:
+Other, less relevant settings in the `Jwt` section are:
 
 - `Issuer` (`JWT__ISSUER`): the issuer URI.
 - `Audience` (`JWT__AUDIENCE`): the audience URI.
+- `ExpirationMinutes` (`JWT__EXPIRATIONMINUTES`): the token lifetime in minutes (default 180).
+
+See [authentication and secrets](security#authentication-and-secrets) for more.
 
 ### StockUsers
 
@@ -415,54 +420,59 @@ Cadmus API provides a rate limiting mechanism, which by default is _not_ enabled
 },
 ```
 
+Behind a reverse proxy, rate limiting requires the API to get the real client IP address from the proxy: see [rate limiting](security#rate-limiting) and [forwarded headers](security#forwarded-headers) for all the details.
+
 ### Server
 
-This object contains the configuration for HTTPS. You might need this if you are configuring HTTPS at the level of the Docker containers. If instead you are using a reverse proxy to handle HTTPS, and dealing with HTTP-only containerized services (which is the easiest and most common configuration), this is not necessary.
+This object contains the configuration for HSTS and HTTPS redirection in the API. Usually both are provided by the reverse proxy which handles HTTPS, so they are disabled by default:
 
 ```json
 "Server": {
   "UseHSTS": false,
+  "HstsMaxAgeDays": 365,
+  "HstsIncludeSubDomains": false,
   "UseHttpsRedirection": false
 }
 ```
 
-You can turn these settings `true` to enforce HTTPS in Kestrel.
+See [HTTPS, redirection and HSTS](security#https-redirection-and-hsts) for when and how to enable them. The API also adds security headers to all its responses, configurable in the `SecurityHeaders` section: see [API headers](security#api-headers).
 
 ### Auditing and Privacy
 
-Cadmus has a granular auditing policy for data being edited. Most edits are logged in the auditing log (hosted in a MongoDB database), and the full editing history of each datum is stored in the data themselves. Please take the appropriate measures to periodically check this log for suspected activities, and protect it to comply with privacy requirements.
+Cadmus has a granular auditing policy for data being edited. Most edits are logged in the auditing log (see the log targets below), and the full editing history of each datum is stored in the data themselves. Please take the appropriate measures to periodically check this log for suspected activities, and protect it to comply with privacy requirements.
 
 Anyway, no personal data is directly found in the log, as it just stores user names, which usually mean nothing outside a team. For instance, my user name for testing is "zeus"; and the mapping between zeus and my real name, if any, is found only in another database, related to user accounts. Of course, it's up to you to decide whether you want to map user names to real names, or just use first names, fake names, or whatever you prefer.
 
-If you enable logging, all sensitive operations on data are logged with user names and their IP address. In most cases the log is cyclic, so that it won't grow indefinitely (usually it's limited to 10 MB).
+If you enable logging, all sensitive operations on data are logged with user names and their IP address (which is the real client address only when the [forwarded headers](security#forwarded-headers) are configured). Log files are created daily; the PostgreSQL log grows indefinitely, so periodically prune old entries from its `log` table according to your retention policy.
 
 > Data history never gets pruned, as it's part of the data themselves and can be used to recover from errors or other accidents, and track the evolution of data being entered.
 
-There are usually 4 types of log targets:
+These are the log targets:
 
-- file: log to a local text file named `cadmus-log.txt`.
+- file: log to a local text file named `cadmusYYYYMMDD.log` (one per day) in the API folder of the container.
 - console: log to console. This can be useful when you are running the API from a Docker container, so you can look at the log with `docker logs <CONTAINER_NAME>`.
-- MongoDB: log to a MongoDB database. This is specified by `ConnectionStrings:MongoLog`.
-- PostgreSQL: log to a PostgreSQL database. This is specified by `ConnectionStrings:PostgresLog`.
+- PostgreSQL: log to a PostgreSQL database, specified by `ConnectionStrings:PostgresLog` (the database is created if it does not exist).
 
-The corresponding boolean switches to turn this logging on or off are:
-
-- Auditing:
-  - File
-  - Mongo
-  - Postgres
-  - Console
-
-For instance:
+The corresponding boolean switches to turn this logging on or off are in the `Auditing` section:
 
 ```json
 "Auditing": {
   "File": true,
-  "Mongo": true,
-  "Postgres": false,
+  "Postgres": true,
   "Console": true
 }
 ```
+
+for instance, to disable logging to file:
+
+```yml
+environment:
+  - AUDITING__FILE=false
+```
+
+The log level is set in the `Serilog` section (e.g. `SERILOG__MINIMUMLEVEL__DEFAULT=Debug` for more details).
+
+> 💡 At startup, the API logs its environment variables to help diagnosing configuration issues. Secrets (passwords, keys, tokens, and passwords in connection strings) are masked in this log.
 
 ### Database
 
@@ -634,61 +644,9 @@ Other options are specific for each service. Other mailing services can be used 
 
 > 💡 The messaging section is separated from the mailer section because building a text message is a process potentially shared among different messaging systems (email, SMS, etc.). Messages are built according to a set of HTML templates in the API layer (in folder `wwwroot/messages` of its source code).
 
-### Rate Limiting Environment
+### Security Settings
 
-These API settings (handled by `Cadmus.Api.Config`, so they apply to `Cadmus.Api` and to any API project built on it) are relevant when deploying in a server. You can set them in `appsettings.json` or, more commonly, via environment variables in `docker-compose.yml` (a `:` in a setting path becomes `__`, and array items are numbered, e.g. `ForwardedHeaders:KnownNetworks[0]` is `FORWARDEDHEADERS__KNOWNNETWORKS__0`):
-
-| setting                            | environment variable                 | default    | description                                                                                                                                                                                     |
-| ---------------------------------- | ------------------------------------ | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `AllowedOrigins`                   | `ALLOWEDORIGINS__0`, ...             |            | the origins of the web app (CORS).                                                                                                                                                              |
-| `Jwt:SecureKey`                    | `JWT__SECUREKEY`                     |            | the key used to sign authentication tokens: **always replace it** in a server.                                                                                                                  |
-| `ForwardedHeaders:KnownProxies`    | `FORWARDEDHEADERS__KNOWNPROXIES__0`  |            | the IP addresses of trusted reverse proxies, whose `X-Forwarded-For` and `X-Forwarded-Proto` headers are used to get the client IP address and scheme (localhost is always trusted).            |
-| `ForwardedHeaders:KnownNetworks`   | `FORWARDEDHEADERS__KNOWNNETWORKS__0` |            | the networks (CIDR, e.g. `172.16.0.0/12` for the default Docker networks) of trusted reverse proxies.                                                                                           |
-| `ForwardedHeaders:TrustAllProxies` | `FORWARDEDHEADERS__TRUSTALLPROXIES`  | `false`    | true to trust the forwarded headers from any sender (the behavior before v16.0.12). Use only if the API port is reachable exclusively via the proxy, otherwise clients can fake their IP.       |
-| `ForwardedHeaders:ForwardLimit`    | `FORWARDEDHEADERS__FORWARDLIMIT`     | `1`        | the number of proxies in front of the API (e.g. 2 for a CDN in front of NGINX).                                                                                                                 |
-| `RateLimit:IsDisabled`             | `RATELIMIT__ISDISABLED`              | `true`     | true to disable rate limiting; set it to `false` to enable it.                                                                                                                                  |
-| `RateLimit:PermitLimit`            | `RATELIMIT__PERMITLIMIT`             | `100`      | the number of requests allowed to each client (the authenticated user name, or the IP address for anonymous requests) in the time window. Further requests get 429 with a `Retry-After` header. |
-| `RateLimit:QueueLimit`             | `RATELIMIT__QUEUELIMIT`              | `0`        | the number of requests over the limit which are queued (rather than rejected) until the next time window.                                                                                       |
-| `RateLimit:TimeWindow`             | `RATELIMIT__TIMEWINDOW`              | `00:01:00` | the rate limit time window, as `HH:MM:SS`.                                                                                                                                                      |
-
-When the limit is exceeded and the mailer is enabled (`Mailer:IsEnabled`, `Mailer:Recipients`), a notification is sent to the recipients, at most once every 30 minutes.
-
-⚠️ **Rate limiting and reverse proxies**: anonymous clients are identified by their IP address, so the rate limiter works only when the API sees the real client address. When a reverse proxy in the host (e.g. NGINX providing HTTPS) forwards requests to the API container, or in some Docker setups even without a proxy, the API sees the same address (the proxy's or the Docker gateway's, like `172.18.0.1`) for all the requests, so that all the users share a single quota and quickly hit the limit. To avoid this:
-
-1. have the proxy set the `X-Forwarded-For` and `X-Forwarded-Proto` headers (Apache's `mod_proxy` sets `X-Forwarded-For` automatically; in NGINX add `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` and `proxy_set_header X-Forwarded-Proto $scheme;`).
-2. trust the proxy: with a dockerized proxy (like nginx-proxy) set the subnet of the Docker network shared by the proxy and the API, e.g. `FORWARDEDHEADERS__KNOWNNETWORKS__0=172.30.0.0/16` (create the network with an explicit subnet, like `docker network create --subnet 172.30.0.0/16 nginx-proxy`); with a proxy in the host, requests reach the container from the Docker network gateway, so set `172.16.0.0/12` (the default Docker networks) or the specific address.
-3. publish the API port to localhost only (e.g. `127.0.0.1:5000:8080`), so that the API can be reached only via the proxy, and nobody can fake the `X-Forwarded-For` header to evade the limit.
-
-For example:
-
-```yml
-cadmus-api:
-  # ...
-  ports:
-    - 127.0.0.1:5000:8080
-  environment:
-    # ...
-    - RATELIMIT__ISDISABLED=false
-    - RATELIMIT__PERMITLIMIT=100
-    - FORWARDEDHEADERS__KNOWNNETWORKS__0=172.16.0.0/12
-```
-
-To check the result, set the `Serilog:MinimumLevel:Default` (or `SERILOG__MINIMUMLEVEL__DEFAULT`) to `Debug` and look at the `Rate limit key: ...` lines in the API log while using the app from different machines: each anonymous user should have a different `ip:...` key. Also, the `Forwarded headers: ...` line logged at startup shows the trusted proxies.
-
-🛠️ **API projects** built on `Cadmus.Api.Config` should configure their pipeline in `Program.cs` like `Cadmus.Api` does:
-
-```cs
-// first in the pipeline
-ServiceConfigurator.UseForwardedHeaders(app, config);
-// ...
-app.UseCors("CorsPolicy");
-app.UseAuthentication();
-// after authentication, so that users are limited by name rather than IP
-ServiceConfigurator.UseRateLimiter(app, config);
-app.UseAuthorization();
-```
-
-The rate limiter services are already added by `ServiceConfigurator.ConfigureServices`.
+All the security-related settings (HTTPS, HSTS, security headers, CORS, reverse proxies and forwarded headers, rate limiting, lookup proxy) are documented in the [security](security) page.
 
 ## 4. Configure Frontend App
 

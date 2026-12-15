@@ -5,8 +5,6 @@ parent: "Deployment"
 nav_order: 3
 ---
 
-0
-
 # HTTPS Configuration
 
 - [HTTPS Configuration](#https-configuration)
@@ -24,7 +22,7 @@ nav_order: 3
     - [C2 - Cadmus](#c2---cadmus)
     - [C3. Start Proxy](#c3-start-proxy)
 
-Here you can find various procedures for configuring HTTPS in your VM. Procedures (A) and (B) use LetsEncrypt to get a certificate, while procedure (C) is a variant of (A) which can be used when you already have your own certificate file (typically `yourdomain.crt` and `yourdomain.key` files).
+Here you can find various procedures for configuring HTTPS in your VM. Once HTTPS works, also review the [security](security) page, which covers HSTS, security headers, forwarded headers and the other security settings. Procedures (A) and (B) use LetsEncrypt to get a certificate, while procedure (C) is a variant of (A) which can be used when you already have your own certificate file (typically `yourdomain.crt` and `yourdomain.key` files).
 
 > ⚠️ When getting your own certificate, ensure that it's a SAN certificate, i.e. that it allows subdomains too. This is required because you will typically have a single certificate for both the web application and its backend API, and the backend API is usually accessible at a subdomain. For instance, you might have `mydomain.edu` for the web application, and `api.mydomain.edu` for the backend API.
 
@@ -109,6 +107,8 @@ docker compose up -d
 
 To confirm this, run `docker ps`. You should see two running containers, named `nginx-proxy`, and `nginx-proxy-le`.
 
+> 💡 For each proxied service with a certificate, nginx-proxy redirects HTTP to HTTPS and adds the HSTS header (`max-age=31536000`) by default. See [security](security#reverse-proxy) to customize this, to add security headers, and to hide the NGINX version.
+
 ▶️ (3) **Configure Your Services** connecting them to the newly created network and linking each service to a subdomain. In your `docker-compose.yml` file, make sure each of your services is connected to the `nginx-proxy` network and add under `environment:`a list of variables like this:
 
 - 📁 `stacks/cadmus-PRJ/docker-compose.yml`
@@ -148,22 +148,18 @@ networks:
 
 ### Client IP Addresses and Rate Limiting
 
-Behind the proxy, an API receives all the requests from the proxy container, so it sees the IP address of the proxy (e.g. `172.30.0.2`) rather than that of the client. This matters for APIs which use the client address, typically for **rate limiting**: if the API partitions its quota by IP address, all the users share a single quota, which is quickly exhausted, and users get unexpected 429 (Too Many Requests) errors.
+Behind the proxy, an API receives all the requests from the proxy container, so it sees the IP address of the proxy (e.g. `172.30.0.2`) rather than that of the client, and the `http` scheme rather than `https`. The proxy adds the real client address and scheme to the `X-Forwarded-For` and `X-Forwarded-Proto` headers of each request, but the API must trust these headers only when coming from the proxy; otherwise anyone could send fake headers, e.g. to evade the rate limit.
 
-The proxy adds the real client address to the `X-Forwarded-For` header of each request, but the API must be told to trust this header only when coming from the proxy; otherwise anyone could send a fake header to evade the limit. For instance, Pythia-based APIs (Pythia, Minerva) have these settings (set them in the API service of your `docker-compose.yml`):
+Cadmus APIs trust these headers when they come from private networks, which include all the Docker networks, so they work with this setup out of the box. You can restrict trust to the proxy network only (set this in the API service of your `docker-compose.yml`):
 
 ```yml
 environment:
   # ...
-  # trust forwarded headers from the proxy network (as created above)
+  # trust forwarded headers only from the proxy network (as created above)
   - FORWARDEDHEADERS__KNOWNNETWORKS__0=172.30.0.0/16
-  # enable the rate limiter: 300 requests per minute per client
-  - RATELIMIT__ISDISABLED=false
-  - RATELIMIT__PERMITLIMIT=300
-  - RATELIMIT__TIMEWINDOW=00:01:00
 ```
 
-Trusting the whole proxy network is safe as long as only your own containers are connected to it. To check that it works, look at the API log (e.g. `docker logs minerva-api`) while using the app from different machines: the `Rate limit key: ...` lines should show a different public IP address for each user, rather than the same `172.30.x.x` address.
+This matters especially for **rate limiting**: if the API partitions its quota by IP address and does not see the client address, all the users share a single quota, which is quickly exhausted, and users get unexpected 429 (Too Many Requests) errors. See [forwarded headers](security#forwarded-headers) and [rate limiting](security#rate-limiting) for all the settings, and for how to check that it works.
 
 > Note that the web app containers (NGINX serving the static Angular files) are not involved: the browser loads the app from its container, but then calls the API directly at the URL set in `env.js` (`apiUrl`), which goes through the proxy to the API container.
 
@@ -222,14 +218,13 @@ services:
       - CONNECTIONSTRINGS__DEFAULT=mongodb://cadmus-PRJ-mongo:27017/{0}
       - CONNECTIONSTRINGS__AUTH=Server=cadmus-PRJ-pgsql;port=5432;Database={0};User Id=postgres;Password=postgres;Include
       - CONNECTIONSTRINGS__INDEX=Server=cadmus-PRJ-pgsql;port=5432;Database={0};User Id=postgres;Password=postgres;Include Error Detail=True
-      - SERILOG__CONNECTIONSTRING=mongodb://cadmus-PRJ-mongo:27017/{0}-log
       - STOCKUSERS__0__PASSWORD=...
       - JWT__SECUREKEY=...
       - ALLOWEDORIGINS__0=https://cadmus-PRJ.YOURDOMAIN
       - SEED__DELAY=25
       - SEED__ITEMCOUNT=5
       - MESSAGING__APIROOTURL=https://cadmus-PRJ-api.YOURDOMAIN/
-      - MESSAGING__APPROOTURL=http://cadmus-PRJ.YOURDOMAIN/
+      - MESSAGING__APPROOTURL=https://cadmus-PRJ.YOURDOMAIN/
       - MESSAGING__SUPPORTEMAIL=...
       # LetsEncrypt
       - VIRTUAL_HOST=cadmus-PRJ-api.YOURDOMAIN
@@ -363,6 +358,15 @@ Of course, replace `YOURCERTPASSWORD` with the password used for your certificat
 
 These variables tell Kestrel that the HTTPS port is 443, the HTTP port is 80, the certificate is found at the specified path, and its password is that specified.
 
+As here there is no proxy, the API itself must redirect HTTP to HTTPS and add the HSTS header, so also add:
+
+```yml
+environment:
+  - SERVER__USEHSTS=true
+  - SERVER__USEHTTPSREDIRECTION=true
+  - SERVER__HTTPSPORT=443
+```
+
 > 💥 Mind the number of underscore (`_`) characters in these variable names! Please note that `ASPNETCORE_` ends with 1 underscore, whereas all the other underscores in the variable name come with 2 of them.
 
 (3) still in this `environment` section, be sure to add an HTTPS (rather than HTTP) allowed origin for CORS, e.g.:
@@ -414,7 +418,7 @@ The relevant changes are:
 - `listen 443 ssl` for HTTPS.
 - the `ssl_certificate` lines to define the CER and KEY certificates to be used.
 
-The rest of the section is unchanged. Save this new `nginx.conf` configuration file somewhere in your host, e.g. in `/opt/cadmus/nginx`.
+The rest of the section is unchanged (including the security headers, if your app `nginx.conf` has them: see [frontend headers](security#frontend-headers)). In this case you should also add HTTP to HTTPS redirection and HSTS, as there is no proxy to do it. Save this new `nginx.conf` configuration file somewhere in your host, e.g. in `/opt/cadmus/nginx`.
 
 (2) in the Docker compose script, head to the `cadmus-app` service section, and make these changes:
 
@@ -534,7 +538,8 @@ services:
       - MONGO_LOG_DIR=/dev/null
     command: mongod --logpath=/dev/null
     ports:
-      - 27017:27017
+      # local access only (e.g. for backups)
+      - 127.0.0.1:27017:27017
     volumes:
       - mongo-vol:/data/db
     networks:
@@ -550,7 +555,8 @@ services:
       - POSTGRES_PASSWORD=postgres
       - POSTGRES_DB=postgres
     ports:
-      - 5432:5432
+      # local access only (e.g. for backups)
+      - 127.0.0.1:5432:5432
     volumes:
       - pgsql-vol:/var/lib/postgresql/data
     networks:
@@ -561,8 +567,9 @@ services:
     image: vedph2020/cadmus-PRJ-api:1.0.3
     restart: unless-stopped
     container_name: cadmus-PRJ-api
+    # optional (the proxy uses the Docker network): local access only
     ports:
-      - 5105:8080
+      - 127.0.0.1:5105:8080
     depends_on:
       - cadmus-PRJ-mongo
       - cadmus-PRJ-pgsql
@@ -574,15 +581,12 @@ services:
       - CONNECTIONSTRINGS__DEFAULT=mongodb://cadmus-PRJ-mongo:27017/{0}
       - CONNECTIONSTRINGS__AUTH=Server=cadmus-PRJ-pgsql;port=5432;Database={0};User Id=postgres;Password=postgres;Include Error Detail=True
       - CONNECTIONSTRINGS__INDEX=Server=cadmus-PRJ-pgsql;port=5432;Database={0};User Id=postgres;Password=postgres;Include Error Detail=True
-      - SERILOG__CONNECTIONSTRING=mongodb://cadmus-PRJ-mongo:27017/{0}-log
       - STOCKUSERS__0__PASSWORD=...OMITTED...
       - ALLOWEDORIGINS__0=https://YOURDOMAIN
-      # for testing HTTP
-      - ALLOWEDORIGINS__1=http://YOURDOMAIN
       - JWT__SECUREKEY=...OMITTED...
       - SEED__DELAY=20
       - MESSAGING__APIROOTURL=https://api.YOURDOMAIN
-      - MESSAGING__APPROOTURL=http://YOURDOMAIN
+      - MESSAGING__APPROOTURL=https://YOURDOMAIN
       #- MESSAGING__SUPPORTEMAIL=...
     networks:
       - nginx-proxy
@@ -592,8 +596,9 @@ services:
     image: vedph2020/cadmus-PRJ-app:4.0.0
     restart: unless-stopped
     container_name: cadmus-PRJ-app
+    # optional (the proxy uses the Docker network): local access only
     ports:
-      - 4200:80
+      - 127.0.0.1:4200:80
     depends_on:
       - cadmus-PRJ-api
     environment:
@@ -614,7 +619,7 @@ networks:
     external: true
 ```
 
-> Note that within the Docker network, `nginx-proxy` should connect to the container's **internal** port (80), not the host-mapped port (4200). The host port mapping (4200:80) is only relevant for connections from _outside_ Docker.
+> Note that within the Docker network, `nginx-proxy` should connect to the container's **internal** port (80), not the host-mapped port (4200). The host port mapping (4200:80) is only relevant for connections from _outside_ Docker; it is bound to `127.0.0.1` so that the services cannot be reached from the Internet bypassing the proxy (Docker published ports bypass the host firewall).
 
 💡 This setup will expose port 80 (and 443 for SSL) to the outside world, and automatically route traffic to the correct service based on the domain name used to access your server. The `jwilder/nginx-proxy` image uses Docker labels to determine which service a request should be routed to, so we need to add a `VIRTUAL_HOST` environment variable to each of the exposed services with its domain name for that service.
 
@@ -655,10 +660,10 @@ sudo docker compose up -d
 docker exec cadmus-PRJ-app netstat -tulpn
 ```
 
-👉 To ensure that from the nginx-proxy container, we can reach the app container:
+👉 To ensure that from the nginx-proxy container, we can reach the app container via the Docker network:
 
 ```sh
-docker exec nginx-proxy curl http://YOURIP:4200
+docker exec nginx-proxy curl -sI http://cadmus-PRJ-app
 ```
 
 👉 To read the internal NGINX proxy configuration:

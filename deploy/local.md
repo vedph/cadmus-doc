@@ -2,7 +2,7 @@
 title: "Local Deployment"
 layout: default
 parent: "Deployment"
-nav_order: 6
+nav_order: 7
 ---
 
 # Local Deployment

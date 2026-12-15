@@ -18,4 +18,5 @@ So, in a typical setup procedure would be:
 2. [install Docker](docker) in the VM.
 3. [setup a Docker Cadmus stack](app) in the VM.
 4. [configure HTTPS endpoints](https) for reaching the VM from outside. This will require a certificate.
-5. [define a backup strategy](backup) for your data.
+5. [secure your deployment](security): review the security checklist, and configure HSTS, security headers, CORS, secrets and network exposure.
+6. [define a backup strategy](backup) for your data.

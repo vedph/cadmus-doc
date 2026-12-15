@@ -326,53 +326,13 @@ public static class Program
 
             WebApplication app = builder.Build();
 
-            // https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/proxy-load-balancer
-            // this must come first, so that the client IP address (used by
-            // the rate limiter) and the original scheme (https) are restored
-            // before anything (e.g. OpenAPI servers URL) uses them.
-            // Only localhost is trusted by default: when behind a reverse
-            // proxy, list it in ForwardedHeaders:KnownProxies/KnownNetworks
-            ServiceConfigurator.UseForwardedHeaders(app, config);
-
-            // development or production
-            if (builder.Environment.IsDevelopment())
-            {
-                app.UseDeveloperExceptionPage();
-            }
-            else
-            {
-                // https://docs.microsoft.com/en-us/aspnet/core/security/enforcing-ssl?view=aspnetcore-5.0&tabs=visual-studio
-                app.UseExceptionHandler("/Error");
-                if (config.GetValue<bool>("Server:UseHSTS"))
-                {
-                    Console.WriteLine("HSTS: yes");
-                    app.UseHsts();
-                }
-                else
-                {
-                    Console.WriteLine("HSTS: no");
-                }
-            }
-
-            // HTTPS redirection
-            if (config.GetValue<bool>("Server:UseHttpsRedirection"))
-            {
-                Console.WriteLine("HttpsRedirection: yes");
-                app.UseHttpsRedirection();
-            }
-            else
-            {
-                Console.WriteLine("HttpsRedirection: no");
-            }
-
-            // CORS
-            app.UseCors("CorsPolicy");
-            // authentication
-            app.UseAuthentication();
-            // rate limiter (unless RateLimit:IsDisabled): after authentication,
-            // so that its partition key can be the authenticated user name
-            ServiceConfigurator.UseRateLimiter(app, config);
-            app.UseAuthorization();
+            // security pipeline (see ServiceConfigurator.UseSecurityPipeline in
+            // Cadmus.Api.Config): forwarded headers, security headers, exception
+            // handler, HTTPS (HSTS and redirection), CORS, authentication, rate
+            // limiter, authorization. It is configured via the ForwardedHeaders,
+            // SecurityHeaders, Server, AllowedOrigins and RateLimit settings: see
+            // the Cadmus deployment documentation.
+            ServiceConfigurator.UseSecurityPipeline(app, config);
             // proxy
             app.UseResponseCaching();
 
