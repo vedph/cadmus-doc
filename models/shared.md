@@ -119,7 +119,7 @@ Bricks are reusable UI components mostly used in part or fragment editors. Many 
   - [comment](https://github.com/vedph/cadmus-core/tree/master/docs/models/general/comment-layer-fragment.md)
   - [pin-links](https://github.com/vedph/cadmus-core/tree/master/docs/models/general/pin-links-layer-fragment.md)
 
-- [taxonomies subsystem](taxonomies.md):
+- [taxonomies subsystem](../linking/taxonomies.md):
   - [taxonomies store tree nodes part](https://github.com/vedph/taxo-store/blob/master/docs/taxo-store-nodes.md)
 
 ## Codicology Parts
@@ -221,6 +221,14 @@ These models were created for specific projects, but can be reused in others.
 
 - parts:
   - [CHGC image annotations](https://github.com/vedph/cadmus-chgc/blob/master/docs/chgc-image-annotations-part.md)
+
+### GVE Parts
+
+- ⚙️ [models.json](https://github.com/vedph/gve-core/blob/master/docs/models.json)
+
+- parts:
+  - [GVE hands](https://github.com/vedph/gve-core/blob/master/docs/gve-hands-part.md)
+  - [GVE snapshot](https://github.com/vedph/gve-core/blob/master/docs/gve-snapshot-part.md)
 
 ### Ingra Parts
 
