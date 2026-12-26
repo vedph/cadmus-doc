@@ -1,6 +1,6 @@
 # Thesauri - Epigraphy - Technique
 
-- 🌐 [part](https://github.com/vedph/cadmus-epigraphy/blob/master/docs/epi-technique.md)
+- 🌐 [part](https://github.com/vedph/cadmus-epigraphy/blob/master/docs/epi-technique-part.md)
 - 📚 `epi-technique-groove-types`
 - 📚 `epi-technique-tools`
 - 📚 `epi-technique-types`

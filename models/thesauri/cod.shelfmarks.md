@@ -1,6 +1,6 @@
 # Thesauri - Codicology - Shelfmarks
 
-- 🌐 [part](https://github.com/vedph/cadmus-codicology/blob/master/docs/cod-shelfmarks.md)
+- 🌐 [part](https://github.com/vedph/cadmus-codicology/blob/master/docs/cod-shelfmarks-part.md)
 - 📚 `cod-shelfmark-libraries`
 - 📚 `cod-shelfmark-tags`
 

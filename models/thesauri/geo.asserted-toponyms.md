@@ -1,6 +1,6 @@
 # Thesauri - Geography - Asserted Toponyms
 
-- 🌐 [part](https://github.com/vedph/cadmus-geo/blob/master/docs/asserted-toponyms.md)
+- 🌐 [part](https://github.com/vedph/cadmus-geo/blob/master/docs/asserted-toponyms-part.md)
 - 📚 `geo-name-languages`
 - 📚 `geo-name-piece-types`
 - 📚 `geo-name-tags`

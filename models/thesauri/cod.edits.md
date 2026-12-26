@@ -1,6 +1,6 @@
 # Thesauri - Codicology - Edits
 
-- 🌐 [part](https://github.com/vedph/cadmus-codicology/blob/master/docs/cod-edits.md)
+- 🌐 [part](https://github.com/vedph/cadmus-codicology/blob/master/docs/cod-edits-part.md)
 - 📚 `cod-edit-colors`
 - 📚 `cod-edit-languages`
 - 📚 `cod-edit-positions`

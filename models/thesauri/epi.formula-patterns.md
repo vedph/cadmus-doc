@@ -1,6 +1,6 @@
 # Thesauri - Epigraphy - Formula Patterns
 
-- 🌐 [part](https://github.com/vedph/cadmus-epigraphy/blob/master/docs/epi-formula-patterns.md)
+- 🌐 [part](https://github.com/vedph/cadmus-epigraphy/blob/master/docs/epi-formula-patterns-part.md)
 - 📚 `epi-formula-pattern-languages`
 - 📚 `epi-formula-pattern-tags`
 - 📚 `epi-formula-token-tags`

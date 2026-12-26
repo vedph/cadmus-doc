@@ -1,6 +1,6 @@
 # Thesauri - Codicology - Hands
 
-- 🌐 [part](https://github.com/vedph/cadmus-codicology/blob/master/docs/cod-hands.md)
+- 🌐 [part](https://github.com/vedph/cadmus-codicology/blob/master/docs/cod-hands-part.md)
 - 📚 `cod-hand-scripts`
 - 📚 `cod-hand-typologies`
 - 📚 `cod-hand-colors`

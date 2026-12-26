@@ -68,13 +68,13 @@ Here you can find example thesauri for each general model. Parts marked by 🔖 
 ## Iconography
 
 - parts:
-  - [iconography instructions](https://github.com/vedph/cadmus-iconography/blob/master/docs/ico-instructions.md)
-  - [iconographies part](https://github.com/vedph/cadmus-iconography/blob/master/docs/ico-iconographies.md)
+  - [iconography instructions](https://github.com/vedph/cadmus-iconography/blob/master/docs/ico-instructions-part.md)
+  - [iconographies part](https://github.com/vedph/cadmus-iconography/blob/master/docs/ico-iconography.md)
 
 ## Imaging
 
 - parts:
-  - [W3C gallery image annotations](https://github.com/vedph/cadmus-img/blob/master/docs/w3c-gallery-image-annotations.md)
+  - [W3C gallery image annotations](https://github.com/vedph/cadmus-img/blob/master/docs/w3c-gallery-image-annotations-part.md)
 
 ## Philology
 

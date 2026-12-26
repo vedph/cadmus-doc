@@ -1,6 +1,6 @@
 # Thesauri - Epigraphy - Signs
 
-- 🌐 [part](https://github.com/vedph/cadmus-epigraphy/blob/master/docs/epi-signs.md)
+- 🌐 [part](https://github.com/vedph/cadmus-epigraphy/blob/master/docs/epi-signs-part.md)
 - 📚 `epi-signs-features`
 - 📚 `epi-signs-measure-names`
 - `physical-size-dim-tags`

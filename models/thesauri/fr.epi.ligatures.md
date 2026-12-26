@@ -1,6 +1,6 @@
 # Thesauri - Epigraphy - Ligatures Fragment
 
-- 🌐 [part](https://github.com/vedph/cadmus-epigraphy/blob/master/docs/epi-ligatures.md)
+- 🌐 [part](https://github.com/vedph/cadmus-epigraphy/blob/master/docs/epi-ligatures-layer-fragment.md)
 - 📚 `epi-ligature-types`
 
 ```json

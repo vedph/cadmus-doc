@@ -1,6 +1,6 @@
 # Thesauri - Codicology - Contents
 
-- 🌐 [part](https://github.com/vedph/cadmus-codicology/blob/master/docs/cod-contents.md)
+- 🌐 [part](https://github.com/vedph/cadmus-codicology/blob/master/docs/cod-contents-part.md)
 - 📚 `cod-content-annotation-features`
 - 📚 `cod-content-annotation-languages`
 - 📚 `cod-content-annotation-types`

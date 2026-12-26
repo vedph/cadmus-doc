@@ -1,6 +1,6 @@
 # Thesauri - Epigraphy - Support
 
-- 🌐 [part](https://github.com/vedph/cadmus-epigraphy/blob/master/docs/epi-support.md)
+- 🌐 [part](https://github.com/vedph/cadmus-epigraphy/blob/master/docs/epi-support-part.md)
 - 📚 `epi-support-count-types`
 - 📚 `epi-support-features`
 - 📚 `epi-support-functions`

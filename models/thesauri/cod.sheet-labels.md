@@ -1,6 +1,6 @@
 # Thesauri - Codicology - Sheet Labels
 
-- 🌐 [part](https://github.com/vedph/cadmus-codicology/blob/master/docs/cod-sheet-labels.md)
+- 🌐 [part](https://github.com/vedph/cadmus-codicology/blob/master/docs/cod-sheet-labels-part.md)
 - 📚 `cod-catchwords-positions`
 - 📚 `cod-endleaf-materials`
 - 📚 `cod-numbering-positions`

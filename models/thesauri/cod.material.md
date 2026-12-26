@@ -1,6 +1,6 @@
 # Thesauri - Codicology - Material
 
-- 🌐 [part](https://github.com/vedph/cadmus-codicology/blob/master/docs/cod-material.md)
+- 🌐 [part](https://github.com/vedph/cadmus-codicology/blob/master/docs/cod-material-dsc-part.md)
 - 📚 `cod-unit-formats`
 - 📚 `cod-unit-materials`
 - 📚 `cod-unit-states`

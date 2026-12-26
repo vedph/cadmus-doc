@@ -1,6 +1,6 @@
 # Thesauri - Codicology - Layouts
 
-- 🌐 [part](https://github.com/vedph/cadmus-codicology/blob/master/docs/cod-layouts.md)
+- 🌐 [part](https://github.com/vedph/cadmus-codicology/blob/master/docs/cod-layouts-part.md)
 - 📚 `cod-layout-counts`
 - 📚 `cod-layout-derolez`
 - 📚 `cod-layout-prickings`

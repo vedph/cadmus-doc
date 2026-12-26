@@ -1,6 +1,6 @@
 # Thesauri - Codicology - Bindings
 
-- 🌐 [part](https://github.com/vedph/cadmus-codicology/blob/master/docs/cod-bindings.md)
+- 🌐 [part](https://github.com/vedph/cadmus-codicology/blob/master/docs/cod-bindings-part.md)
 - 📚 `cod-binding-tags`
 - 📚 `cod-binding-cover-materials`
 - 📚 `cod-binding-board-materials`

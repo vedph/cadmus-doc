@@ -1,6 +1,6 @@
 # Thesauri - Epigraphy - Scripts
 
-- 🌐 [part](https://github.com/vedph/cadmus-epigraphy/blob/master/docs/epi-scripts.md)
+- 🌐 [part](https://github.com/vedph/cadmus-epigraphy/blob/master/docs/epi-scripts-part.md)
 - 📚 `epi-scripts`
 - 📚 `epi-script-casings`
 - 📚 `epi-script-features`

@@ -1,6 +1,6 @@
 # Thesauri - Codicology - Decorations
 
-- 🌐 [part](https://github.com/vedph/cadmus-codicology/blob/master/docs/cod-decorations.md)
+- 🌐 [part](https://github.com/vedph/cadmus-codicology/blob/master/docs/cod-decorations-part.md)
 - 📚 `cod-decoration-flags`
 - 📚 `cod-decoration-artist-types`
 - 📚 `cod-decoration-artist-style-names`
