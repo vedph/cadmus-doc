@@ -14,6 +14,7 @@ nav_order: 2
   - [Available Components](#available-components)
   - [Sample](#sample)
   - [Upgrading Old Configurations](#upgrading-old-configurations)
+    - [Upgrading Preview Scripts](#upgrading-preview-scripts)
 
 Both export and preview rely on a JSON configuration consumed by a factory (`CadmusRenderingFactory`), which instantiates and configures the components listed in it.
 
@@ -229,3 +230,26 @@ The names used in the configuration changed over time. When upgrading an old doc
 | other IDs starting with `it.vedph.renderer-filter.`                                                       | `it.vedph.text-filter.str.`                                       |
 | `it.vedph.text-block-renderer.tei-standoff` with options `RowOpen`, `RowClose`, `BlockOpen`, `BlockClose` | `it.vedph.text-tree-renderer.tei-off-linear` with `BlockElements` |
 | fragment ID `TYPE`<code>&#124;</code>`ROLE` + index                                                       | `TYPE:ROLE@INDEX`                                                 |
+
+### Upgrading Preview Scripts
+
+The XSLT scripts of the [XSLT JSON renderer](components/json-renderers#xslt-json-renderer) depend on two things which changed over time. A script which is not up to date gives no error: it just drops what it does not find, so that the preview is incomplete.
+
+**Arrays.** In the [XML got from JSON](components/json-renderers#json-to-xml), an array is now a wrapper element with an element for each entry. In older versions, this happened only for the arrays listed in `WrappedEntryNames`; the others had no wrapper, and each entry had the name of the array:
+
+| JSON                                  | old XML                                            | current XML                                                       |
+| ------------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------- |
+| `"entries": [{"value":"a"}, {"value":"b"}]` | `<entries><value>a</value></entries><entries><value>b</value></entries>` | `<entries><entry><value>a</value></entry><entry><value>b</value></entry></entries>` |
+
+So, for each array not listed in `WrappedEntryNames`:
+
+1. in templates and paths referring to an entry, use the singular name: `match="entries"` becomes `match="entry"`, and `select="witnesses/value"` becomes `select="witnesses/witness/value"`.
+2. ensure that the wrapper is not dropped: scripts often end with a template like `<xsl:template match="*"/>`, which ignores any unmatched element. Add e.g. `<xsl:template match="entries|witnesses|authors"><xsl:apply-templates select="*"/></xsl:template>`.
+
+**Models.** The properties of a part might change too. For instance, comments no longer have `externalIds`, but `links`, where each link has a `target` with its `gid` and `label`.
+
+Also, remember that a null property is an empty element (unless `NoNullValues` is true): so, to test if a note is present use `test="note[normalize-space(.)]"` rather than `test="note"`.
+
+If you use the scripts for notes, apparatus and comments which come with the Cadmus API, just replace them with those of its current preview profile (`Cadmus.Api/wwwroot/preview-profile.json` in the [Cadmus](https://github.com/vedph/cadmus) solution).
+
+To check a script, convert the JSON code of a part into XML with command `json-to-xml` of the CLI tool, or render it with the preview builder app.
