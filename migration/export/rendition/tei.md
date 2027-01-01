@@ -178,6 +178,7 @@ When the only layer to render is a critical apparatus, we can embed it in the te
   - replacing the word with `a` gives `a nominibus dubiis`;
   - adding `incipit` before it gives `incipit de nominibus dubiis`;
   - omitting it gives `nominibus dubiis`. This is not an empty reading, so it does not get the type for omissions (`ZeroVariantType`).
+- when a witness has variants for different words in more entries of the same fragment, they are [combined](#combined-readings) in a single `rdg`.
 - witnesses are rendered with attribute `wit`, and authors with attribute `resp`. In both cases each value is prefixed by `#`, so that the output refers to identifiers defined elsewhere (typically in the TEI header, which you can add to the template for the document's head).
 - annotations about each witness are rendered with `witDetail`, and those about each author with `note`, as in TEI `witDetail` is only for witnesses. Both use `target` to point to their `lem` or `rdg`.
 - an entry which is just a note (its type is note, and it is not accepted) is rendered with `note`, or with `witDetail` when it has witnesses. It's not an empty `rdg`, because this would mean an omission.
@@ -199,6 +200,38 @@ For instance, the text `illuc unde negant redire quemquam` might be rendered lik
   </app>
 </p>
 ```
+
+### Combined Readings
+
+An entry with a subrange tells the variant for some words only. So, when a witness has more of these entries in the same fragment, its text is got only by combining them. For instance, say that the text is `de nominibus dubiis`, and we have these entries:
+
+- entry 1: subrange `1`, value `a`, witnesses A and B;
+- entry 2: subrange `3`, value `dubii`, witnesses A and C.
+
+The output is:
+
+```xml
+<app n="1">
+  <lem>de nominibus dubiis</lem>
+  <rdg n="1" wit="#B">a nominibus dubiis</rdg>
+  <rdg n="1 2" wit="#A">a nominibus dubii</rdg>
+  <rdg n="2" wit="#C">de nominibus dubii</rdg>
+</app>
+```
+
+The combined reading has the numbers of all its entries in `n`, and all their notes. An entry whose witnesses are all in combined readings is not rendered on its own. Entries equal to the base text (or accepted) add nothing to the reading, so the witness is not both in `lem` and in a `rdg`.
+
+The entries of a witness are combined only when:
+
+- all of them have a valid subrange;
+- no word is in more than one subrange. Else, they are alternatives, like the text before and after a correction;
+- they have the same tag, and the same note about the witness (usually none). A different note might tell that one of the variants was corrected, so that they never were together in the text.
+
+In any other case, the witness is listed in each of its readings. Authors are never combined, because conjectures about different words might be independent proposals.
+
+This logic is in `ApparatusVariantBuilder`, which gets the list of variants from a fragment, and is shared by all the TEI strategies. You can use it in your own components.
+
+### Entries Crossing Lines
 
 When an entry crosses the end of a line, there is a single `app`, placed in the line where the entry starts, whose `lem` has an `lb` for each line end. The next block has what remains of the last line, if any. For instance, this is the output for an entry from `b` to `c` in a text with lines `a b` and `c d`:
 

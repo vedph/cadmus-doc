@@ -35,7 +35,8 @@ This page lists the known differences between the concepts described in this doc
 
 - **apparatus**: `GroupId` of apparatus entries is not rendered, whatever the strategy. 📖
 - **apparatus subranges**, whatever the strategy:
-  - each entry is rendered on its own. So, when a witness has variants for different words in entries of the same fragment, it is listed in more readings, and each of them has only one of its variants.
+  - when the entries of a witness cannot be [combined](tei#combined-readings), e.g. because of different notes, the witness is listed in more readings, and each of them has only one of its variants.
+  - the `app-parallel` filter does not combine entries: for each witness, it uses the first one only. This has no effect on the builtin TEI renderers.
   - a subrange which is not valid (e.g. `x` or `3-2`) or exceeds the annotated text is ignored without warnings, and the entry is treated as referring to the whole text.
   - the subrange of an entry which is just a note is not rendered.
 - text and layers are always in separate documents.
