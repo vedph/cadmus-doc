@@ -1,15 +1,13 @@
-<!-- ---
-title: "Sample: TEI with PS"
+---
+title: "Sample: Parallel Segmentation Merge" 
 layout: default
 parent: "Rendering Configuration"
-nav_order: 2
---- -->
+nav_order: 6
+---
 
-# Rendering Sample - Simple TEI with Parallel Segmentation
+# Rendering Sample - Merging Versions Step by Step
 
-⚠️ WARNING This page is just a draft!
-
-- [Rendering Sample - Simple TEI with Parallel Segmentation](#rendering-sample---simple-tei-with-parallel-segmentation)
+- [Rendering Sample - Merging Versions Step by Step](#rendering-sample---merging-versions-step-by-step)
   - [Text and Apparatus](#text-and-apparatus)
   - [Flattening](#flattening)
   - [Filtering](#filtering)
@@ -18,19 +16,18 @@ nav_order: 2
     - [3. Version G](#3-version-g)
     - [4. Version R](#4-version-r)
     - [5. Version O1](#5-version-o1)
-    - [6. Version Trappers-Lomax](#6-version-trappers-lomax)
+    - [6. Version Trappes-Lomax](#6-version-trappes-lomax)
     - [7. Version MS48](#7-version-ms48)
     - [8. Version Turnebus](#8-version-turnebus)
     - [9. Version Vossius](#9-version-vossius)
     - [10. Version Heinsius](#10-version-heinsius)
+    - [Differences in the Actual Output](#differences-in-the-actual-output)
 
-In this rendering example, we want to output a TEI document with just the apparatus layer; but this time we want to represent all the versions of a text, as defined by the apparatus, while avoiding overlap, adopting the so-called _parallel segmentation method_.
+This page shows step by step how the [apparatus parallel filter](../components/text-tree-filters#apparatus-parallel) merges many versions of a text into a single tree. For the whole process, see [parallel segmentation](tei-simple-ps).
 
-In this method, the texts compared are split into matching segments in synch with one another. Whenever there is a branching, we wrap variants in an `app` element, including each one in `rdg` (or in `lem` when this is a preferred variant). This makes it easy to compare different readings side by side, and also to extract the full text of any witness (or version, in our scenario).
+Here we use the `IsBinary` option of the filter: so, each node in the output tree has at most two children. Without this option, the logic is the same, but there are no fork nodes: all the variants are children of the same node.
 
-Of course, its drawback is that this encoding may quickly become highly nested and redundant; and there might be issues when trying to adopt different levels of granularity in segmenting text, because we need to keep the branches in synch.
-
-Apart from segmentation issues anyway (which here are removed by the flattening process), high nesting and redundancy can be mitigated by generating XML encoding via software, like we are doing here.
+>⚠️ The binary tree is useful for understanding the merge, or for custom renderers; the builtin parallel renderer requires a tree without fork nodes.
 
 ## Text and Apparatus
 
@@ -56,8 +53,6 @@ with these fragments linked to the apparatus layer:
   - entry 3 (replacement): value=`posse`, authors=`Vossius`;
   - entry 4 (replacement): value=`posset`, authors=`Heinsius`.
 
-Say we are still using a single layer, the apparatus, to render this text. This time we want to adopt the parallel segmentation method.
-
 ## Flattening
 
 The first step is flattening the text, while segmenting it into the maximum extent spans covering each a distinct set of fragment links. After flattening the apparatus layer, we end up with a linear tree, where each node represents a segment, and each segment is modeled as the child of the previous one:
@@ -66,9 +61,10 @@ The first step is flattening the text, while segmenting it into the maximum exte
 graph LR;
 
 root --> 1[tecum]
-1 --> 2[ludere]
-2 --> 3[sicut ipsa]
-3 --> 4[possem]
+1 --> 2[" "]
+2 --> 3[ludere]
+3 --> 4[" sicut ipsa "]
+4 --> 5[possem]
 ```
 
 ## Filtering
@@ -149,17 +145,17 @@ As you can see we are now branching after the blank fork node inserted as a chil
 
 ### 3. Version G
 
-The nodes for version `G` are equal to those of version `O`:
+The nodes for version `G` are equal to those of the base text:
 
 ```txt
 VERSION G
- + ⯈ [1.1] #6
++ ⯈ [1.1] #6
  + ⯈ [2.1] tecum #1 → tecum F1: tag=w:G
   + ⯈ [3.1]   #2 →   F1: tag=w:G
    + ⯈ [4.1] ludere #3 → ludere F1: tag=w:G
     + ⯈ [5.1]  sicut ipsa  #4 →  sicut ipsa  F1: tag=w:G
      - ■ [6.1] possem #5 → possem F1: tag=w:G
- ``
+```
 
 So, in this case merging simply consists in adding version `G` tags to the nodes representing it:
 
@@ -185,7 +181,7 @@ The resulting versions now are:
 
 ### 4. Version R
 
-Again, nodes for version R are equal to those of `OG`:
+Again, nodes for version R are equal to those of the base text:
 
 ```txt
 VERSION R
@@ -264,28 +260,28 @@ The resulting versions are:
 - `R`: like base.
 - `O1`: `secum ludere sicut ipsa possem`.
 
-### 6. Version Trappers-Lomax
+### 6. Version Trappes-Lomax
 
 Nodes:
 
 ```txt
-VERSION TRAPPERS-LOMAX
+VERSION TRAPPES-LOMAX
 + ⯈ [1.1] #6
- + ⯈ [2.1] tecum #1 → tecum F1: tag=a:Trappers-Lomax
-  + ⯈ [3.1]   #2 →   F1: tag=a:Trappers-Lomax
-   + ⯈ [4.1] loedere #3 → loedere F1: tag=a:Trappers-Lomax
-    + ⯈ [5.1]  sicut ipsa  #4 →  sicut ipsa  F1: tag=a:Trappers-Lomax
-     - ■ [6.1] possem #5 → possem F1: tag=a:Trappers-Lomax
+ + ⯈ [2.1] tecum #1 → tecum F1: tag=a:Trappes-Lomax
+  + ⯈ [3.1]   #2 →   F1: tag=a:Trappes-Lomax
+   + ⯈ [4.1] loedere #3 → loedere F1: tag=a:Trappes-Lomax
+    + ⯈ [5.1]  sicut ipsa  #4 →  sicut ipsa  F1: tag=a:Trappes-Lomax
+     - ■ [6.1] possem #5 → possem F1: tag=a:Trappes-Lomax
 ```
 
 Merge result:
 
 ```txt
-MERGED TRAPPERS-LOMAX
+MERGED TRAPPES-LOMAX
 + ⯈ [1.1] #1
  + ⯈ [2.1] #3
-  + ⯈ [3.1] tecum #1 → tecum F5: tag=, tag=w:O, tag=w:G, tag=w:R, tag=a:Trappers-Lomax
-   + ⯈ [4.1]   #2 →   F5: tag=, tag=w:O, tag=w:G, tag=w:R, tag=a:Trappers-Lomax
+  + ⯈ [3.1] tecum #1 → tecum F5: tag=, tag=w:O, tag=w:G, tag=w:R, tag=a:Trappes-Lomax
+   + ⯈ [4.1]   #2 →   F5: tag=, tag=w:O, tag=w:G, tag=w:R, tag=a:Trappes-Lomax
     + ⯈ [5.1] #2
      + ⯈ [6.1] ludere #3 → ludere F3: tag=, tag=w:G, tag=w:R
       + ⯈ [7.1]  sicut ipsa  #4 →  sicut ipsa  F3: tag=, tag=w:G, tag=w:R
@@ -294,9 +290,9 @@ MERGED TRAPPERS-LOMAX
       + ⯈ [7.1] luderem #3 → luderem F1: tag=w:O
        + ⯈ [8.1]  sicut ipsa  #4 →  sicut ipsa  F1: tag=w:O
         - ■ [9.1] possem #5 → possem F1: tag=w:O
-      + ⯈ [7.2] loedere #3 → loedere F1: tag=a:Trappers-Lomax
-       + ⯈ [8.1]  sicut ipsa  #4 →  sicut ipsa  F1: tag=a:Trappers-Lomax
-        - ■ [9.1] possem #5 → possem F1: tag=a:Trappers-Lomax
+      + ⯈ [7.2] loedere #3 → loedere F1: tag=a:Trappes-Lomax
+       + ⯈ [8.1]  sicut ipsa  #4 →  sicut ipsa  F1: tag=a:Trappes-Lomax
+        - ■ [9.1] possem #5 → possem F1: tag=a:Trappes-Lomax
   + ⯈ [3.2] secum #1 → secum F1: tag=w:O1
    + ⯈ [4.1]   #2 →   F1: tag=w:O1
     + ⯈ [5.1] ludere #3 → ludere F1: tag=w:O1
@@ -311,7 +307,7 @@ The resulting versions are:
 - `G`: like base.
 - `R`: like base.
 - `O1`: `secum ludere sicut ipsa possem`.
-- Trappers-Lomax: `tecum loedere sicut ipsa possem`.
+- Trappes-Lomax: `tecum loedere sicut ipsa possem`.
 
 ### 7. Version MS48
 
@@ -333,8 +329,8 @@ Merge result:
 MERGED MS48
 + ⯈ [1.1] #1
  + ⯈ [2.1] #3
-  + ⯈ [3.1] tecum #1 → tecum F6: tag=, tag=w:O, tag=w:G, tag=w:R, tag=a:Trappers-Lomax, tag=w:MS48
-   + ⯈ [4.1]   #2 →   F6: tag=, tag=w:O, tag=w:G, tag=w:R, tag=a:Trappers-Lomax, tag=w:MS48
+  + ⯈ [3.1] tecum #1 → tecum F6: tag=, tag=w:O, tag=w:G, tag=w:R, tag=a:Trappes-Lomax, tag=w:MS48
+   + ⯈ [4.1]   #2 →   F6: tag=, tag=w:O, tag=w:G, tag=w:R, tag=a:Trappes-Lomax, tag=w:MS48
     + ⯈ [5.1] #2
      + ⯈ [6.1] ludere #3 → ludere F4: tag=, tag=w:G, tag=w:R, tag=w:MS48
       + ⯈ [7.1]  sicut ipsa  #4 →  sicut ipsa  F4: tag=, tag=w:G, tag=w:R, tag=w:MS48
@@ -345,9 +341,9 @@ MERGED MS48
       + ⯈ [7.1] luderem #3 → luderem F1: tag=w:O
        + ⯈ [8.1]  sicut ipsa  #4 →  sicut ipsa  F1: tag=w:O
         - ■ [9.1] possem #5 → possem F1: tag=w:O
-      + ⯈ [7.2] loedere #3 → loedere F1: tag=a:Trappers-Lomax
-       + ⯈ [8.1]  sicut ipsa  #4 →  sicut ipsa  F1: tag=a:Trappers-Lomax
-        - ■ [9.1] possem #5 → possem F1: tag=a:Trappers-Lomax
+      + ⯈ [7.2] loedere #3 → loedere F1: tag=a:Trappes-Lomax
+       + ⯈ [8.1]  sicut ipsa  #4 →  sicut ipsa  F1: tag=a:Trappes-Lomax
+        - ■ [9.1] possem #5 → possem F1: tag=a:Trappes-Lomax
   + ⯈ [3.2] secum #1 → secum F1: tag=w:O1
    + ⯈ [4.1]   #2 →   F1: tag=w:O1
     + ⯈ [5.1] ludere #3 → ludere F1: tag=w:O1
@@ -362,7 +358,7 @@ The resulting versions are:
 - `G`: like base.
 - `R`: like base.
 - `O1`: `secum ludere sicut ipsa possem`.
-- Trappers-Lomax: `tecum loedere sicut ipsa possem`.
+- Trappes-Lomax: `tecum loedere sicut ipsa possem`.
 - MS48: `tecum ludere sicut ipsa possum`.
 
 ### 8. Version Turnebus
@@ -385,8 +381,8 @@ Merge result:
 MERGED TURNEBUS
 + ⯈ [1.1] #1
  + ⯈ [2.1] #3
-  + ⯈ [3.1] tecum #1 → tecum F7: tag=, tag=w:O, tag=w:G, tag=w:R, tag=a:Trappers-Lomax, tag=w:MS48, tag=a:Turnebus
-   + ⯈ [4.1]   #2 →   F7: tag=, tag=w:O, tag=w:G, tag=w:R, tag=a:Trappers-Lomax, tag=w:MS48, tag=a:Turnebus
+  + ⯈ [3.1] tecum #1 → tecum F7: tag=, tag=w:O, tag=w:G, tag=w:R, tag=a:Trappes-Lomax, tag=w:MS48, tag=a:Turnebus
+   + ⯈ [4.1]   #2 →   F7: tag=, tag=w:O, tag=w:G, tag=w:R, tag=a:Trappes-Lomax, tag=w:MS48, tag=a:Turnebus
     + ⯈ [5.1] #2
      + ⯈ [6.1] ludere #3 → ludere F5: tag=, tag=w:G, tag=w:R, tag=w:MS48, tag=a:Turnebus
       + ⯈ [7.1]  sicut ipsa  #4 →  sicut ipsa  F5: tag=, tag=w:G, tag=w:R, tag=w:MS48, tag=a:Turnebus
@@ -399,9 +395,9 @@ MERGED TURNEBUS
       + ⯈ [7.1] luderem #3 → luderem F1: tag=w:O
        + ⯈ [8.1]  sicut ipsa  #4 →  sicut ipsa  F1: tag=w:O
         - ■ [9.1] possem #5 → possem F1: tag=w:O
-      + ⯈ [7.2] loedere #3 → loedere F1: tag=a:Trappers-Lomax
-       + ⯈ [8.1]  sicut ipsa  #4 →  sicut ipsa  F1: tag=a:Trappers-Lomax
-        - ■ [9.1] possem #5 → possem F1: tag=a:Trappers-Lomax
+      + ⯈ [7.2] loedere #3 → loedere F1: tag=a:Trappes-Lomax
+       + ⯈ [8.1]  sicut ipsa  #4 →  sicut ipsa  F1: tag=a:Trappes-Lomax
+        - ■ [9.1] possem #5 → possem F1: tag=a:Trappes-Lomax
   + ⯈ [3.2] secum #1 → secum F1: tag=w:O1
    + ⯈ [4.1]   #2 →   F1: tag=w:O1
     + ⯈ [5.1] ludere #3 → ludere F1: tag=w:O1
@@ -416,7 +412,7 @@ The resulting versions are:
 - `G`: like base.
 - `R`: like base.
 - `O1`: `secum ludere sicut ipsa possem`.
-- Trappers-Lomax: `tecum loedere sicut ipsa possem`.
+- Trappes-Lomax: `tecum loedere sicut ipsa possem`.
 - MS48: `tecum ludere sicut ipsa possum`.
 - Turnebus: `tecum ludere sicut ipsa possim`.
 
@@ -440,8 +436,8 @@ Merge result:
 MERGED VOSSIUS
 + ⯈ [1.1] #1
  + ⯈ [2.1] #3
-  + ⯈ [3.1] tecum #1 → tecum F8: tag=, tag=w:O, tag=w:G, tag=w:R, tag=a:Trappers-Lomax, tag=w:MS48, tag=a:Turnebus, tag=a:Vossius
-   + ⯈ [4.1]   #2 →   F8: tag=, tag=w:O, tag=w:G, tag=w:R, tag=a:Trappers-Lomax, tag=w:MS48, tag=a:Turnebus, tag=a:Vossius
+  + ⯈ [3.1] tecum #1 → tecum F8: tag=, tag=w:O, tag=w:G, tag=w:R, tag=a:Trappes-Lomax, tag=w:MS48, tag=a:Turnebus, tag=a:Vossius
+   + ⯈ [4.1]   #2 →   F8: tag=, tag=w:O, tag=w:G, tag=w:R, tag=a:Trappes-Lomax, tag=w:MS48, tag=a:Turnebus, tag=a:Vossius
     + ⯈ [5.1] #2
      + ⯈ [6.1] ludere #3 → ludere F6: tag=, tag=w:G, tag=w:R, tag=w:MS48, tag=a:Turnebus, tag=a:Vossius
       + ⯈ [7.1]  sicut ipsa  #4 →  sicut ipsa  F6: tag=, tag=w:G, tag=w:R, tag=w:MS48, tag=a:Turnebus, tag=a:Vossius
@@ -456,9 +452,9 @@ MERGED VOSSIUS
       + ⯈ [7.1] luderem #3 → luderem F1: tag=w:O
        + ⯈ [8.1]  sicut ipsa  #4 →  sicut ipsa  F1: tag=w:O
         - ■ [9.1] possem #5 → possem F1: tag=w:O
-      + ⯈ [7.2] loedere #3 → loedere F1: tag=a:Trappers-Lomax
-       + ⯈ [8.1]  sicut ipsa  #4 →  sicut ipsa  F1: tag=a:Trappers-Lomax
-        - ■ [9.1] possem #5 → possem F1: tag=a:Trappers-Lomax
+      + ⯈ [7.2] loedere #3 → loedere F1: tag=a:Trappes-Lomax
+       + ⯈ [8.1]  sicut ipsa  #4 →  sicut ipsa  F1: tag=a:Trappes-Lomax
+        - ■ [9.1] possem #5 → possem F1: tag=a:Trappes-Lomax
   + ⯈ [3.2] secum #1 → secum F1: tag=w:O1
    + ⯈ [4.1]   #2 →   F1: tag=w:O1
     + ⯈ [5.1] ludere #3 → ludere F1: tag=w:O1
@@ -473,7 +469,7 @@ The resulting versions are:
 - `G`: like base.
 - `R`: like base.
 - `O1`: `secum ludere sicut ipsa possem`.
-- Trappers-Lomax: `tecum loedere sicut ipsa possem`.
+- Trappes-Lomax: `tecum loedere sicut ipsa possem`.
 - MS48: `tecum ludere sicut ipsa possum`.
 - Turnebus: `tecum ludere sicut ipsa possim`.
 - Vossius: `tecum ludere sicut ipsa posse`.
@@ -498,8 +494,8 @@ Merge results:
 MERGED HEINSIUS
 + ⯈ [1.1] #1
  + ⯈ [2.1] #3
-  + ⯈ [3.1] tecum #1 → tecum F9: tag=, tag=w:O, tag=w:G, tag=w:R, tag=a:Trappers-Lomax, tag=w:MS48, tag=a:Turnebus, tag=a:Vossius, tag=a:Heinsius
-   + ⯈ [4.1]   #2 →   F9: tag=, tag=w:O, tag=w:G, tag=w:R, tag=a:Trappers-Lomax, tag=w:MS48, tag=a:Turnebus, tag=a:Vossius, tag=a:Heinsius
+  + ⯈ [3.1] tecum #1 → tecum F9: tag=, tag=w:O, tag=w:G, tag=w:R, tag=a:Trappes-Lomax, tag=w:MS48, tag=a:Turnebus, tag=a:Vossius, tag=a:Heinsius
+   + ⯈ [4.1]   #2 →   F9: tag=, tag=w:O, tag=w:G, tag=w:R, tag=a:Trappes-Lomax, tag=w:MS48, tag=a:Turnebus, tag=a:Vossius, tag=a:Heinsius
     + ⯈ [5.1] #2
      + ⯈ [6.1] ludere #3 → ludere F7: tag=, tag=w:G, tag=w:R, tag=w:MS48, tag=a:Turnebus, tag=a:Vossius, tag=a:Heinsius
       + ⯈ [7.1]  sicut ipsa  #4 →  sicut ipsa  F7: tag=, tag=w:G, tag=w:R, tag=w:MS48, tag=a:Turnebus, tag=a:Vossius, tag=a:Heinsius
@@ -516,9 +512,9 @@ MERGED HEINSIUS
       + ⯈ [7.1] luderem #3 → luderem F1: tag=w:O
        + ⯈ [8.1]  sicut ipsa  #4 →  sicut ipsa  F1: tag=w:O
         - ■ [9.1] possem #5 → possem F1: tag=w:O
-      + ⯈ [7.2] loedere #3 → loedere F1: tag=a:Trappers-Lomax
-       + ⯈ [8.1]  sicut ipsa  #4 →  sicut ipsa  F1: tag=a:Trappers-Lomax
-        - ■ [9.1] possem #5 → possem F1: tag=a:Trappers-Lomax
+      + ⯈ [7.2] loedere #3 → loedere F1: tag=a:Trappes-Lomax
+       + ⯈ [8.1]  sicut ipsa  #4 →  sicut ipsa  F1: tag=a:Trappes-Lomax
+        - ■ [9.1] possem #5 → possem F1: tag=a:Trappes-Lomax
   + ⯈ [3.2] secum #1 → secum F1: tag=w:O1
    + ⯈ [4.1]   #2 →   F1: tag=w:O1
     + ⯈ [5.1] ludere #3 → ludere F1: tag=w:O1
@@ -533,7 +529,7 @@ The resulting versions are:
 - `G`: like base.
 - `R`: like base.
 - `O1`: `secum ludere sicut ipsa possem`.
-- Trappers-Lomax: `tecum loedere sicut ipsa possem`.
+- Trappes-Lomax: `tecum loedere sicut ipsa possem`.
 - MS48: `tecum ludere sicut ipsa possum`.
 - Turnebus: `tecum ludere sicut ipsa possim`.
 - Vossius: `tecum ludere sicut ipsa posse`.
@@ -542,3 +538,7 @@ The resulting versions are:
 The corresponding diagram shows the final result:
 
 ![binary tree](img/tecum-tree.svg)
+
+### Differences in the Actual Output
+
+The dumps above show the intended result. Currently, the output of the filter has the same nodes, but some of them have additional tags: here the nodes `possum`, `possim`, `posse`, and `posset` also have the tag `a:Trappes-Lomax`, whose text is instead `possem`. This is a [known limit](../limits#text-tree), due to the same data being shared by the nodes of different branches.

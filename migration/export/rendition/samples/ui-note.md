@@ -17,10 +17,10 @@ As the text is Markdown, to properly render it we use a filter. Filters are appl
 
 ```json
 {
-  "RendererFilters": [
+  "TextFilters": [
     {
       "Keys": "markdown",
-      "Id": "it.vedph.renderer-filter.markdown",
+      "Id": "it.vedph.text-filter.str.markdown",
       "Options": {
         "MarkdownOpen": "<_md>",
         "MarkdownClose": "</_md>",
@@ -50,7 +50,7 @@ As the text is Markdown, to properly render it we use a filter. Filters are appl
 
 Breakdown:
 
-- the renderer filter is used to convert Markdown into HTML. Markdown is assumed to be found wrapped in a mock `_md` element.
+- the text filter is used to convert Markdown into HTML. Markdown is assumed to be found wrapped in a mock `_md` element.
 - an XSLT-based JSON renderer renders the note in a HTML `div` with rendered Markdown in it, optionally preceded by a `p` with the tag.
 - the renderer uses the Markdown filter defined above.
 

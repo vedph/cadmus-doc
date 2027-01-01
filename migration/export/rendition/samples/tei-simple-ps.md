@@ -1,6 +1,18 @@
-⚠️ WARNING This page is just a draft!
+---
+title: "Sample: Parallel Segmentation" 
+layout: default
+parent: "Rendering Configuration"
+nav_order: 2
+---
 
 # Rendering Sample - Simple TEI with Parallel Segmentation
+
+- [Rendering Sample - Simple TEI with Parallel Segmentation](#rendering-sample---simple-tei-with-parallel-segmentation)
+  - [Flattening](#flattening)
+  - [Rendering](#rendering)
+  - [Configuration](#configuration)
+  - [Sample Output](#sample-output)
+  - [Merging Versions into a Tree](#merging-versions-into-a-tree)
 
 In this rendering example, we want to output a TEI document with just the apparatus layer; but this time we want to represent all the versions of a text, as defined by the apparatus, while avoiding overlap, adopting the so-called _parallel segmentation method_.
 
@@ -47,13 +59,100 @@ root --> 1[illuc FR0]
 2 --> 3[quemquam FR1]
 ```
 
-## Filtering: Merge
+## Rendering
 
-We now use a version merging filter which builds a new tree starting from a blank root node, and then adding one version of the text at a time, deducing it from combining the base text with the apparatus. Whenever it adds a version, it walks across the existing nodes until there is a variant; at that point, the last matching node will get a new child node with that variant.
+The renderer walks the linear tree, and outputs the text of each node not linked to any fragment, and an `app` element for the others. This works like in the [embedded apparatus](../tei#embedded-apparatus), but here each `app` must have all the witnesses. So:
+
+1. all the witnesses found in the apparatus of the item are collected: `O1`, `O`, `G`, `R`.
+2. for each fragment, the witnesses not found in any of its readings are added to `lem`. This happens for `O1` in fragment 1, where the apparatus tells nothing about it; so, we assume that it has the same text of the edition.
+
+Instead `Fruterius` is an author, and thus is found only in the fragment having that conjecture.
+
+## Configuration
+
+The configuration is similar to that used for the [embedded apparatus](tei-simple); what changes is just the tree renderer (and the head, which declares the encoding method):
+
+```json
+{
+  "ItemIdCollector": {
+    "Id": "it.vedph.item-id-collector.mongo",
+    "Options": {
+      "FacetId": "text"
+    }
+  },
+  "TextPartFlatteners": [
+    {
+      "Keys": "it.vedph.token-text",
+      "Id": "it.vedph.text-flattener.token"
+    }
+  ],
+  "TextTreeFilters": [
+    {
+      "Keys": "block-linear",
+      "Id": "it.vedph.text-tree-filter.block-linear"
+    }
+  ],
+  "TextTreeRenderers": [
+    {
+      "Keys": "tei",
+      "Id": "it.vedph.text-tree-renderer.tei-app-parallel",
+      "Options": {
+        "BlockElements": {
+          "default": "tei:p"
+        }
+      }
+    }
+  ],
+  "ItemComposers": [
+    {
+      "Keys": "default",
+      "Id": "it.vedph.item-composer.tei.fs",
+      "Options": {
+        "TextPartFlattenerKey": "it.vedph.token-text",
+        "TextTreeFilterKeys": ["block-linear"],
+        "TextTreeRendererKey": "tei",
+        "TextHead": "<TEI xmlns=\"http://www.tei-c.org/ns/1.0\"><teiHeader><fileDesc><titleStmt><title>Sample</title></titleStmt><publicationStmt><p>Not published.</p></publicationStmt><sourceDesc><p>Undisclosed.</p></sourceDesc></fileDesc><encodingDesc><variantEncoding method=\"parallel-segmentation\" location=\"internal\"/></encodingDesc></teiHeader><text><body>",
+        "TextTail": "</body></text></TEI>"
+      }
+    }
+  ]
+}
+```
+
+In this sample `Fruterius`, `O`, `G`, etc. should be defined in the header, as they are the targets of `wit` and `resp`. Add their definitions to `TextHead`.
+
+If an older configuration also has the `app-parallel` filter, it still works, but you can remove it.
+
+## Sample Output
+
+This is the output for the above text (I reformatted it to make it more readable; `ITEMID` is the GUID of the item):
+
+```xml
+<p source="^ITEMID" n="1" xmlns="http://www.tei-c.org/ns/1.0">
+  <app n="1">
+    <lem n="1" wit="#O1">illuc</lem>
+    <rdg n="2" wit="#O #G #R">illud</rdg>
+    <rdg n="3" resp="#Fruterius">illic</rdg>
+  </app>
+  unde negant redire
+  <app n="2">
+    <lem n="1" wit="#O #G #O1">quemquam</lem>
+    <rdg n="2" wit="#R">umquam</rdg>
+  </app>
+</p>
+```
+
+To get the text of a witness, just pick from each `app` the reading having it in `wit`.
+
+## Merging Versions into a Tree
+
+The approach above is fine for TEI, where all what matters is which sources have which reading at each point. Other outputs might rather need the full text of each version, as a whole. For them, the export pipeline can also merge all the versions into a single tree, which is then consumed by your own renderer.
+
+This is done by a version merging filter ([apparatus parallel](../components/text-tree-filters#apparatus-parallel)) which builds a new tree starting from a blank root node, and then adding one version of the text at a time, deducing it from combining the base text with the apparatus. Whenever it adds a version, it walks across the existing nodes until there is a variant; at that point, the last matching node will get a new child node with that variant.
 
 Of course, given that in a tree each node can have only 1 parent, this means that whenever we branch we must duplicate all the successive nodes for that branch.
 
-The result is:
+The result is (see [this page](tei-simple-ps-binary) for a step by step example of merging, using a binary tree):
 
 ```mermaid
 graph TB;
@@ -70,6 +169,8 @@ ue2 --> umquam[umquam FR1]
 ue3 --> quemquam3[quemquam FR1]
 ```
 
+Each node is also tagged with the versions it belongs to. Tags are stored in the node's features, all named `tag`; their value is the source identifier, prefixed by `w:` for witnesses and `a:` for authors, or an empty string for the base text. For instance, the node for `illud` has tags `w:O`, `w:G`, `w:R`. So, you can get the text of any version by walking down the tree and picking only the nodes with its tag.
+
 Here we have projected the variants from apparatus fragments to each node: whenever some text is followed by more than a single variant, it branches into many children, one per variant.
 
 So, we may multiply the number of children at each level: for instance, from the root node at level 1 we have 3 children for 3 variants (illuc, illud, illic). Yet, it's important to note that the tree's depth remains the same as the original linear tree, where each depth level corresponds to a segment, linked to 0 or 1 apparatus fragments.
@@ -80,27 +181,12 @@ We can thus say that (skipping the root level 1 and counting downwards):
 - level 3 corresponds to the segment not linked to any fragments.
 - level 4 corresponds to the segment linked to fragment 1.
 
-This way, the texts which can be constructed by walking across all the branches from top to bottom are all parallel, segment by segment (=level by level). That's right what the parallel segmentation method requires.
+This way, the texts which can be constructed by walking across all the branches from top to bottom are all parallel, segment by segment (=level by level). This is the same logic of the parallel segmentation method.
 
-## Rendering
+⚠️ Currently, some nodes get additional tags which do not belong to them (see the [limits](../limits#text-tree)).
 
-We can now use a tree renderer to materialize this logical model into XML. The logic of this renderer is very simple, as the underlying tree structure has already been prepared by the tree filter:
-
-- traverse the tree breadth-first, collecting the nodes of each level while removing duplicates (based on the comparison of node's text);
-- for each level collected, if it contains a single node, output its text; else, output an `app` element having as many children elements as nodes. Among them, one, whose text corresponds to the original text, is the `lem` element; all the others are `rdg` elements.
-
-So, in the above example we would have:
-
-- level 2: 3 nodes for `illuc`, `illud`, `illic`, whence `app` with 3 children (`lem` and `rdg`).
-- level 3: 1 node once duplicates are removed: ` unde negant redire `. As it's a single node, the output will just be the text value.
-- level 4: 2 nodes once duplicates are removed: `quemquam` and `umquam`, whence another `app` with 2 children (`lem` and `rdg`).
-
-💡 At this stage, one might wonder why we are taking this route, when all what we need in this case is just this simple rendition logic. Given that we are picking a single layer (the apparatus), we could just use the linear tree derived from flattening and directly generate XML from its segments. This would spare us from having to remove the duplicate nodes introduced in the filtering process.
-
-While it could be perfectly possible to add a tree renderer working this way, we are not doing this here to improve integration and flexibility:
+This filter was designed for integration and flexibility:
 
 - the filtering process implies an explicit generation of each text version, implicitly defined by the apparatus. Detaching this logic from a hypothetical direct renderer (which directly generates XML from the flattened tree, bypassing filters) and isolating it in a filter allows us to reuse it in other contexts.
 
 - the export pipeline used here is not limited to sources like Cadmus layered texts. In these texts, we start from a base text whose portions are variously linked to layers of annotations. In other projects, like [GVE](https://vedph.github.io/gve-doc/), we start from a graph-like structure representing multiple versions of a text at the same time. There, each text version is built dynamically by walking the graph according to version metadata set in the edges. So, there is no base text linked to annotations to start with; rather, there is an unordered set of text nodes, variously linked to build different sequences. Yet, this structure can be conveyed into this pipeline using the merge logic shared by merge filters like the one cited above: the merger will just start with a blank root node, and build it branch by branch whenever a new version is added. So, the graph there will be the source of versions, and adding them one after another to the merger will get us our tree. Once this is done, the pipeline will continue with all the components we need to build our desired output.
-
-TODO

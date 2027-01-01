@@ -17,10 +17,14 @@ The standard [Cadmus UI](https://github.com/vedph/cadmus-shell) leverages a set 
 
 ![API preview endpoints](img/ui-preview-api.png)
 
-- `api/preview/keys` is an infrastructural endpoint. It is used to get the list of all the registered renderers, according to their category: text flatteneres, item compoers, JSON renderers. This can be used to let users select among several previews for the same data.
-- `api/preview/parts/{id}` gets the rendition for the part with the specified ID. This uses a generic renderer, where any part, whatever its type, is handled in the same way: the renderer just gets its JSON, and transforms it.
-- `api/preview/text-parts/{id}` gets the text blocks built by flattening the text part with the specified ID with all the layers specified in the query parameter `layerId` (an array of layer part IDs, optionally followed by `=` and an arbitrary ID to assign to the layer type of that part). This optional query parameter is used to rename the layer IDs into the combination of part type ID and fragment type ID, used to identify fragments and colorize them.
-- `api/preview/parts/{id}/{frIndex}` gets the rendition of a single fragment at index `frIndex` in the layer part with ID equal to `id`.
+- `api/preview/keys` is an infrastructural endpoint. It is used to get the list of all the registered components, according to their category specified in query parameter `type`: text flatteners (`F`), item composers (`C`), or JSON renderers (any other value). This can be used to let users select among several previews for the same data, or to know if a preview is available.
+- `api/preview/items/{itemId}/parts/{partId}` gets the rendition for the part with the specified ID. This uses a generic renderer, where any part, whatever its type, is handled in the same way: the renderer just gets its JSON, and transforms it.
+- `api/preview/items/{itemId}/parts/{partId}/{frIndex}` gets the rendition of a single fragment at index `frIndex` in the layer part with the specified ID.
+- `api/preview/text-parts/{id}` gets the text segments built by flattening the text part with the specified ID with all the layers specified in the query parameter `layerPartId` (an array of layer part IDs: repeat the parameter for each layer).
+
+>The image shows an older version of these endpoints, where the item's ID was not required.
+
+Previews are available only when the setting `Preview:IsEnabled` is true in the API. Their [configuration](config) is loaded from file `preview-profile.json` under the `wwwroot` folder. All these endpoints use the `CadmusPreviewer` component (see [entry points](architecture#entry-points)).
 
 ## Generic Part
 
@@ -33,10 +37,10 @@ For instance, say we have a note part with an available rendition:
 The preview button next to the note part shows that a previewer is available. So, when the user clicks it, the UI requests the generic rendition of the part:
 
 ```txt
-GET http://localhost:60380/api/preview/parts/08ec1b04-4bff-40a1-824e-f4fac0e90e80
+GET http://localhost:60380/api/preview/items/130bbf4a-7a22-401a-83cd-69abb8f5285a/parts/08ec1b04-4bff-40a1-824e-f4fac0e90e80
 ```
 
-The request just contains the ID of the part. The response is:
+The request just contains the IDs of the item and of its part. The response is:
 
 ```json
 {
@@ -52,10 +56,10 @@ In the API backend, preview capabilities are configured in a dedicated JSON docu
 
 ```json
 {
-  "RendererFilters": [
+  "TextFilters": [
     {
       "Keys": "markdown",
-      "Id": "it.vedph.renderer-filter.markdown",
+      "Id": "it.vedph.text-filter.str.markdown",
       "Options": {
         "MarkdownOpen": "<_md>",
         "MarkdownClose": "</_md>",
@@ -68,9 +72,9 @@ In the API backend, preview capabilities are configured in a dedicated JSON docu
       "Keys": "it.vedph.note",
       "Id": "it.vedph.json-renderer.xslt",
       "Options": {
-        "QuoteStripping ": true,
+        "QuoteStripping": true,
         "Xslt": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><xsl:stylesheet xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\" xmlns:tei=\"http://www.tei-c.org/ns/1.0\" version=\"1.0\"><xsl:output method=\"html\" encoding=\"UTF-8\" omit-xml-declaration=\"yes\"/><xsl:template match=\"tag\"><p class=\"muted\"><xsl:value-of select=\".\"/></p></xsl:template><xsl:template match=\"text\"><div><_md><xsl:value-of select=\".\"/></_md></div></xsl:template><xsl:template match=\"root\"><xsl:apply-templates/></xsl:template><xsl:template match=\"*\"/></xsl:stylesheet>",
-        "FilterKeys": "markdown"
+        "FilterKeys": ["markdown"]
       }
     },
     {
@@ -78,11 +82,11 @@ In the API backend, preview capabilities are configured in a dedicated JSON docu
       "Id": "it.vedph.json-renderer.null"
     },
     {
-      "Keys": "it.vedph.token-text-layer|fr.it.vedph.comment",
+      "Keys": "it.vedph.token-text-layer:fr.it.vedph.comment",
       "Id": "it.vedph.json-renderer.null"
     },
     {
-      "Keys": "it.vedph.token-text-layer|fr.it.vedph.orthography",
+      "Keys": "it.vedph.token-text-layer:fr.it.vedph.orthography",
       "Id": "it.vedph.json-renderer.null"
     }
   ],
@@ -95,11 +99,11 @@ In the API backend, preview capabilities are configured in a dedicated JSON docu
 }
 ```
 
-Here, we first define a renderer filter to handle Markdown after the renderer has completed: it renders it into HTML (cf. `Format`), and uses a mock escape `<_md>...</_md>` to signal which parts of the string being processed require this rendition.
+Here, we first define a text filter to handle Markdown after the renderer has completed: it renders it into HTML (cf. `Format`), and uses a mock escape `<_md>...</_md>` to signal which parts of the string being processed require this rendition.
 
 Then, we define 4 generic renderers (`JsonRenderers`):
 
-- a renderer for the _note_ part. This is the only true renderer; all the others are just mock renderers, added for testing purposes, and using a null renderer which just returns an empty string.
+- a renderer for the _note_ part. This is the only true renderer; all the others are just mock renderers, added for testing purposes, and using a null renderer which just returns the JSON code it received.
 - a mock renderer for the _base text_ part.
 - a mock renderer for the _comment layer_ part.
 - a mock renderer for the _orthography layer_ part.
@@ -107,7 +111,7 @@ Then, we define 4 generic renderers (`JsonRenderers`):
 The renderer for the note part is configured as follows:
 
 - it uses an XSLT-based renderer.
-- it trims the wrapper quotes (`"..."`) once JSON transforms have completed.
+- it trims the wrapper quotes (`"..."`) once JSON transforms have completed. This has no effect here, as there are no JSON transforms.
 - it uses the markdown filter defined above for rendering Markdown text regions into HTML.
 - it uses the following XSLT script for rendering the JSON code representing the part once automatically transformed into XML. The note model just includes an optional `tag` property (string) with some classification for the note, and a `text` property (Markdown string) with the note's content. The transform just renders the tag with some specific style in its own `div`, and the text included in a mock `<_md>` element used to signal to the Markdown filter where it should be applied.
 
@@ -227,10 +231,10 @@ The result contains information about all the layer parts in the item. Each of t
 These data are used to build a visualization changing according to the selected layer. For instance, when we select the apparatus layer, the UI fetches the corresponding text spans from the server:
 
 ```txt
-GET http://localhost:60380/api/preview/text-parts/bc0e08e2-499d-4240-aa53-60b6200f8ded?layerId=bf50d803-707a-47f4-bdfe-2e82c2d7147f=it.vedph.token-text-layer|fr.it.vedph.apparatus
+GET http://localhost:60380/api/preview/text-parts/bc0e08e2-499d-4240-aa53-60b6200f8ded?layerPartId=bf50d803-707a-47f4-bdfe-2e82c2d7147f
 ```
 
-The result is an array of text spans. Every span is linked to an array of zero or more layer fragment IDs.
+The result is an array of text segments. Each has its text and a payload, whose `fragmentIds` property is an array of zero or more fragment IDs, like `it.vedph.token-text-layer:fr.it.vedph.apparatus@0`. From this ID the UI can get both the type of layer, used to pick a color, and the index of the fragment, used to request its preview. The last segment of each line has a feature named `eol-tail`; this tells the UI where lines end, as the array is flat.
 
 The corresponding visualization is like:
 
@@ -241,10 +245,10 @@ As shown by the highlights, here we have 2 fragments, one on `molestias`, and an
 If now the user clicks on one of the fragments, e.g. `molestias`, the UI asks for the preview of that specific fragment:
 
 ```txt
-GET http://localhost:60380/api/preview/parts/bf50d803-707a-47f4-bdfe-2e82c2d7147f/0
+GET http://localhost:60380/api/preview/items/130bbf4a-7a22-401a-83cd-69abb8f5285a/parts/bf50d803-707a-47f4-bdfe-2e82c2d7147f/0
 ```
 
-In this request, the part ID is followed by the fragment's index (`0`). The result is a JSON response with the rendition. In this sample, the renderer for the comment fragment is a mock placeholder which just returns an empty string; so the result is:
+In this request, the part ID is followed by the fragment's index (`0`). The result is a JSON response with the rendition. In this sample, there is no renderer for the apparatus layer; so the result is an empty string:
 
 ```json
 {"result":""}

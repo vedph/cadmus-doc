@@ -51,14 +51,18 @@ Finally, if we are going to split text into sentences, it will be useful to move
 
 We can easily accomplish all these preprocessing requirements using a replacement filter.
 
+## Renderer
+
+The [plain text renderer](../components/text-tree-renderers#plain-text) outputs the text of each line, adding a newline at the end of each line and of each item.
+
 ## Configuration
 
 ```json
 {
-  "RendererFilters": [
+  "TextFilters": [
     {
       "Keys": "rep-filter",
-      "Id": "it.vedph.renderer-filter.replace",
+      "Id": "text-filter.str.replacer",
       "Options": {
         "Replacements": [
           {
@@ -88,7 +92,7 @@ We can easily accomplish all these preprocessing requirements using a replacemen
     },
     {
       "Keys": "split-filter",
-      "Id": "it.vedph.renderer-filter.sentence-split",
+      "Id": "it.vedph.text-filter.str.sentence-split",
       "Options": {
         "EndMarkers": ".?!",
         "Trimming": true,
@@ -96,6 +100,12 @@ We can easily accomplish all these preprocessing requirements using a replacemen
         "BlackClosers": ")",
         "CrLfRemoval": true
       }
+    }
+  ],
+  "TextTreeFilters": [
+    {
+      "Keys": "block-linear",
+      "Id": "it.vedph.text-tree-filter.block-linear"
     }
   ],
   "TextPartFlatteners": [
@@ -107,7 +117,7 @@ We can easily accomplish all these preprocessing requirements using a replacemen
   "TextTreeRenderers": [
     {
       "Keys": "txt",
-      "Id": "it.vedph.text-tree-renderer.txt",
+      "Id": "it.vedph.text-tree-renderer.txt-linear",
       "Options": {
         "FilterKeys": ["rep-filter", "split-filter"]
       }
@@ -119,7 +129,8 @@ We can easily accomplish all these preprocessing requirements using a replacemen
       "Id": "it.vedph.item-composer.txt.fs",
       "Options": {
         "TextPartFlattenerKey": "it.vedph.token-text",
-        "TextBlockRendererKey": "txt",
+        "TextTreeFilterKeys": ["block-linear"],
+        "TextTreeRendererKey": "txt",
         "ItemGrouping": true,
         "OutputDirectory": "c:\\users\\dfusi\\Desktop\\out",
         "TextHead": ".author=Sidonius Apollinaris\r\n.date=v AD\r\n.date-value=450\r\n.title={item-title}\r\n"
@@ -137,17 +148,19 @@ We can easily accomplish all these preprocessing requirements using a replacemen
 }
 ```
 
-1. a replacer renderer filter is used to remove the final `vale` and eventual artifacts represented by paragraph numbers. To this end, we use a couple of regular expressions. This filter is defined with key `rep-filter`.
+1. a replacer text filter is used to remove the final `vale` and eventual artifacts represented by paragraph numbers. To this end, we use a couple of regular expressions. This filter is defined with key `rep-filter`.
 2. a sentence splitting filter is used to rearrange newlines so that each line corresponds to a sentence. This facilitates the usage of the target tool.
-3. a text part flattener is used to flatten the token-based text part of each text item. This part's model has a list of lines, each with its text. These lines will become rows of text blocks; in this case, given that we include no layer in the output, we will just have a single block for each row.
-4. a text block renderer is used to extract blocks as plain text. Also, once extracted the text gets filtered by the `rep-filter` defined above.
-5. an item composer puts all these pieces together: it is a plain text, file-based composer, using the text flattener and block renderer defined above; it applies grouping, i.e. it will change its output file whenever a new group is found; uses the specified output directory, and prepends to each file a "header" with the format explained above. This header includes metadata placeholders between curly braces. For instance, `{item-title}` will be replaced by the title of each item being processed. File names instead will be equal to group IDs.
+3. a text part flattener is used to flatten the token-based text part of each text item. This part's model has a list of lines, each with its text. In this case, given that there is no layer to be taken into account, we will just have a single text segment.
+4. a block linear tree filter splits this segment into lines, and a text tree renderer is used to extract their text as plain text. Also, once extracted the text gets filtered by the `rep-filter` and `split-filter` defined above, in this order.
+5. an item composer puts all these pieces together: it is a plain text, file-based composer, using the text flattener, tree filter and tree renderer defined above; it applies grouping, i.e. it will change its output file whenever a new group is found; uses the specified output directory, and prepends to each file a "header" with the format explained above. This header includes metadata placeholders between curly braces. For instance, `{item-title}` will be replaced by the title of the first item of each group, as the head is written once for each file. File names instead will be equal to group IDs; so, items must be sorted by group.
 6. an item ID collector is used to collect all the text items (facet ID = `text`) from the MongoDB database containing Sidonius Apollinaris. Notice that an additional filter here is used to exclude poetic text from the export, as we do not want to have poetic text analyzed by a prose rhythm tool. So, we are excluding from collection all the items having flag 8 set (as flag 8 represents a poetic text in this database). Property `FlagMatching=2` means that we are matching all the items NOT having the specified flags set.
+
+>If your text items include layers, they will be used in flattening too; so you will have more segments, but the resulting text is the same.
 
 The command used in the CLI is (assuming that this configuration file is named `Preview-txt` under my desktop):
 
 ```ps1
-./cadmus-mig render-items cadmus-sidon C:\Users\dfusi\Desktop\Preview-txt.json
+./cadmus-tool render cadmus-sidon C:\Users\dfusi\Desktop\Preview-txt.json
 ```
 
 ## Sample Output

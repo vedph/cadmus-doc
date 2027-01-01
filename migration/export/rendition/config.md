@@ -7,57 +7,147 @@ nav_order: 2
 
 # Rendering Configuration
 
-The Cadmus previewer relies on a JSON configuration consumed by a factory, having these sections, all modeled as arrays of objects:
+- [Rendering Configuration](#rendering-configuration)
+  - [Sections](#sections)
+  - [Entries](#entries)
+  - [Keys and References](#keys-and-references)
+  - [Available Components](#available-components)
+  - [Sample](#sample)
+  - [Upgrading Old Configurations](#upgrading-old-configurations)
 
-- `RendererFilters`: list of renderer filters, each named with a key, and having its component ID and eventual options. The key is an arbitrary string, used in the scope of the configuration to reference each filter from other sections.
-- `JsonRenderers`: list of JSON renderers, each named with a key, and having its component ID and eventual options. The key corresponds to the part type ID, optionally followed by `|` and its role ID in the case of a layer part. This allows mapping each part type to a specific renderer ID. This key is used in the scope of the configuration to reference each filter from/ other sections. Under options, any renderer can have a `FilterKeys` property which is an array of filter keys, representing the filters used by that renderer, to be applied in the specified order.
-- `TextPartFlatteners`: list of text part flatteners, each named with a key, and having its component ID and eventual options. The key is an arbitrary string, used in the scope of the configuration to reference each filter from other sections These are in charge of flattening the text of a base text part, which is a stage in building its block-based representation.
-- `TextBlockRenderers`: list of text block renderers, each named with a key, and having its component ID and eventual options. The key is an arbitrary string, used in the scope of the configuration to reference each filter from other sections. These text block renderers are used to produce some text output starting from text blocks, typically when exporting a layered text into some other format, e.g. XML TEI.
-- `ItemComposers`: list of item composers, each named with a key, and having its component ID and eventual options. The key is an arbitrary string, not used elsewhere in the context of the configuration. It is used as an argument for UI which process data export. Each composer can have among its options a `TextPartFlattenerKey` and a `TextBlockRendererKey`, referencing the corresponding components by their key, and a `JsonRendererKeys` array, referencing the corresponding JSON renderers by their key. Item composers are used to produce any type of output starting from an item with its parts.
-- `ItemIdCollector`: a single item ID collector to use when required. It has the component ID, and eventual options. Item ID collectors are used to collect the IDs of all the items to be processed, in the desired order.
+Both export and preview rely on a JSON configuration consumed by a factory (`CadmusRenderingFactory`), which instantiates and configures the components listed in it.
 
-Each array in the configuration contains any number of JSON _objects_ having:
+## Sections
 
-- an `Id` property.
-- an optional `Options` object to configure the component. All the `JsonRenderers` can have a `FilterKeys` array property, specifying the filters to apply after its rendition. Each entry in the array is one of the filters keys as defined in the `RendererFilters` section.
-- a `Keys` property is used to include the key(s) of the object type being processed. This is a string property, but several keys could be added by separating them with space. For the purposes of preview components anyway there is no need for more than a single key.
+All the sections are optional, and are modeled as arrays of objects, except for the last one:
+
+- `ContextSuppliers`: list of [context suppliers](components/suppliers), used to add metadata to the context of each item.
+- `TextTreeFilters`: list of [text tree filters](components/text-tree-filters), used to transform the text tree.
+- `TextFilters`: list of [text filters](components/renderer-filters), used to refine the output of renderers.
+- `JsonRenderers`: list of [JSON renderers](components/json-renderers), used to render any part or fragment.
+- `TextPartFlatteners`: list of [text part flatteners](components/flatteners). These are in charge of flattening a base text part with its layers, which is the first stage in building its text tree.
+- `TextTreeRenderers`: list of [text tree renderers](components/text-tree-renderers). These are used to produce some text output starting from the text tree, typically when exporting a layered text into some other format, e.g. XML TEI.
+- `ItemComposers`: list of [item composers](components/composers). Item composers are used to produce any type of output starting from an item with its parts.
+- `ItemIdCollector`: a single [item ID collector](components/collectors). Item ID collectors are used to collect the IDs of all the items to be processed, in the desired order.
+
+## Entries
+
+Each object in these sections has:
+
+- `Keys`: the key(s) used to refer to the component from other sections. This is a string property, but several keys could be added by separating them with space. There is usually no need for more than a single key. The `ItemIdCollector` does not need it.
+- `Id`: the component's identifier, as listed in the [components](components/index) section.
+- `Options`: an optional object to configure the component. The properties depend on the component.
+
+The connection string to the database is never specified in the configuration: any component having a `ConnectionString` option gets it from the host application.
+
+## Keys and References
+
+For most of the sections, the key is an arbitrary string, whose scope is the configuration itself. In these cases instead the key has a specific meaning:
+
+- `JsonRenderers`: the key is the part type ID, followed by `:` and its role ID in the case of a layer part (e.g. `it.vedph.token-text-layer:fr.it.vedph.comment`). This maps each part type to its renderer.
+- `TextPartFlatteners`: for previews, the key must be the type ID of the text part (e.g. `it.vedph.token-text`). For exports it can be any string, but using the same convention allows you to share the configuration.
+- `ItemComposers`: the key is used by the host application to select a composer. In the CLI tool, this is the value of option `-c`, by default `default`.
+
+These options are not defined by components, but are handled by the factory to connect components to each other:
+
+| section | option | refers to |
+| --- | --- | --- |
+| `JsonRenderers` | `FilterKeys` (array) | `TextFilters` |
+| `TextTreeRenderers` | `FilterKeys` (array) | `TextFilters` |
+| `ItemComposers` | `ContextSupplierKeys` (array) | `ContextSuppliers` |
+| `ItemComposers` | `TextPartFlattenerKey` | `TextPartFlatteners` |
+| `ItemComposers` | `TextTreeFilterKeys` (array) | `TextTreeFilters` |
+| `ItemComposers` | `TextTreeRendererKey` | `TextTreeRenderers` |
+| `ItemComposers` | `JsonRendererKeys` (array) | `JsonRenderers` |
+
+Also, the `LayerKeys` option of `ItemComposers` [selects the layers](components/composers#common-options) to include in the output. Its keys do not refer to other sections, but to the layers of the items.
+
+Filters are applied in the order of their keys: text tree filters in that of `TextTreeFilterKeys`, and text filters in that of `FilterKeys`. The order of their definitions is not relevant. ⚠️ Up to version 18.2.1, text filters were instead applied in the order of their definitions in `TextFilters`. So, the configuration is a graph of components:
+
+```mermaid
+graph LR;
+
+composer[item composer] --> suppliers[context suppliers]
+composer --> flattener[text part flattener]
+composer --> tfilters[text tree filters]
+composer --> trenderer[text tree renderer]
+composer --> jrenderers[JSON renderers]
+trenderer --> filters[text filters]
+jrenderers --> filters
+collector[item ID collector]
+```
+
+A wrong reference is an error, raised when a component is requested from the factory (e.g. when starting an export):
+
+- **unknown key**: a component refers to a key which is not defined in the corresponding section;
+- **unknown ID**: the `Id` of a component is missing, or it does not belong to any of the [available components](#available-components).
+
+The message tells which key or ID was not found, and where. Two cases are not errors:
+
+- a component with `"IsDisabled": true` among its properties (next to `Keys` and `Id`) is ignored by those referring to it, when it is a filter, a context supplier, or a flattener. So, you can temporarily turn it off without removing its key everywhere.
+- a part type without a JSON renderer or a flattener just has no preview.
+
+>Up to version 18.2.1, a component which could not be found was just ignored, except for text filters. So, an old configuration which seemed to work might now raise an error: this means that one of its components had no effect. Fix its key or ID, add its [assembly](develop#adding-assemblies), or remove it.
+
+## Available Components
+
+The factory can only find the components in the assemblies registered by its host application:
+
+| assembly | components | CLI tool | API (previews) |
+| --- | --- | --- | --- |
+| `Cadmus.Export` | all those without `tei`, unless listed below | ✅ | ✅ |
+| `Cadmus.Export.ML` | TEI composers and renderers | ✅ | ❌ |
+| `Proteus.Rendering` | tree filters: block linear, merge linear, composite | ✅ | ✅ |
+| `Proteus.Text`, `Proteus.Text.Xml` | text filters: replacer and other Proteus text filters | ✅ | ✅ |
+
+All of these, except for `Cadmus.Export.ML`, are always registered by the factory (up to version 18.2.1, this was true only for `Cadmus.Export`). To use other components, like your own, you need a custom factory provider, which is a small plugin: see [adding assemblies](develop#adding-assemblies). In the CLI tool, its tag is the value of option `-p`.
+
+## Sample
 
 As a sample, consider this configuration:
 
-- 3 renderer filters are defined with their keys: `thes-filter`, `rep-filter`, `md-filter`.
+- 3 text filters are defined with their keys: `thes-filter`, `rep-filter`, `md-filter`.
+- 1 text tree filter is defined to split nodes at newlines.
 - 3 JSON renderers are defined for 3 different part types (a base text part, and two layer parts). The JSON renderer here is just a "null" renderer which passes back the received JSON, for diagnostic purposes; but any other renderer can be used and configured via its `Options` property.
 - 1 text part flattener is defined for the token-based text part type.
-- 1 text block renderer is defined to produce simple TEI from a layered text.
-- 1 item composer is defined for a file-based TEI stand-off output, using a specific text part flattener and text block renderer, plus a number of JSON renderers, one for each layer part type.
+- 1 text tree renderer is defined to produce the text for a stand-off TEI from a layered text.
+- 1 item composer is defined for a file-based TEI stand-off output, using a specific text part flattener and text tree renderer, plus a number of JSON renderers, one for each layer part type.
 - 1 item ID collector is defined, directly accessing a MongoDB database.
 
 ```json
 {
-  "RendererFilters": [
+  "TextFilters": [
     {
       "Keys": "thes-filter",
-      "Id": "it.vedph.renderer-filter.mongo-thesaurus"
+      "Id": "it.vedph.text-filter.str.mongo-thesaurus"
     },
     {
       "Keys": "rep-filter",
-      "Id": "it.vedph.renderer-filter.replace",
+      "Id": "text-filter.str.replacer",
       "Options": {
         "Replacements": [
           {
             "Source": "hello",
-            "Target": "HELLO"
+            "Target": "HELLO",
+            "Repetitions": 1
           }
         ]
       }
     },
     {
       "Keys": "md-filter",
-      "Id": "it.vedph.renderer-filter.markdown",
+      "Id": "it.vedph.text-filter.str.markdown",
       "Options": {
         "MarkdownOpen": "<_md>",
         "MarkdownClose": "</_md>",
         "Format": "txt"
       }
+    }
+  ],
+  "TextTreeFilters": [
+    {
+      "Keys": "block-linear",
+      "Id": "it.vedph.text-tree-filter.block-linear"
     }
   ],
   "JsonRenderers": [
@@ -69,11 +159,11 @@ As a sample, consider this configuration:
       }
     },
     {
-      "Keys": "it.vedph.token-text-layer|fr.it.vedph.comment",
+      "Keys": "it.vedph.token-text-layer:fr.it.vedph.comment",
       "Id": "it.vedph.json-renderer.null"
     },
     {
-      "Keys": "it.vedph.token-text-layer|fr.it.vedph.orthography",
+      "Keys": "it.vedph.token-text-layer:fr.it.vedph.orthography",
       "Id": "it.vedph.json-renderer.null"
     }
   ],
@@ -83,15 +173,14 @@ As a sample, consider this configuration:
       "Id": "it.vedph.text-flattener.token"
     }
   ],
-  "TextBlockRenderers": [
+  "TextTreeRenderers": [
     {
       "Keys": "tei-standoff",
-      "Id": "it.vedph.text-block-renderer.tei-standoff",
+      "Id": "it.vedph.text-tree-renderer.tei-off-linear",
       "Options": {
-        "RowOpen": "<div xml:id=\"r{y}\">",
-        "RowClose": "</div>",
-        "BlockOpen": "<seg xml:id=\"{b}\">",
-        "BlockClose": "</seg>"
+        "BlockElements": {
+          "default": "tei:p"
+        }
       }
     }
   ],
@@ -101,10 +190,11 @@ As a sample, consider this configuration:
       "Id": "it.vedph.item-composer.tei-standoff.fs",
       "Options": {
         "TextPartFlattenerKey": "it.vedph.token-text",
-        "TextBlockRendererKey": "tei-standoff",
+        "TextTreeFilterKeys": ["block-linear"],
+        "TextTreeRendererKey": "tei-standoff",
         "JsonRendererKeys": [
-          "it.vedph.token-text-layer|fr.it.vedph.comment",
-          "it.vedph.token-text-layer|fr.it.vedph.orthography"
+          "it.vedph.token-text-layer:fr.it.vedph.comment",
+          "it.vedph.token-text-layer:fr.it.vedph.orthography"
         ]
       }
     }
@@ -117,3 +207,18 @@ As a sample, consider this configuration:
   }
 }
 ```
+
+## Upgrading Old Configurations
+
+The names used in the configuration changed over time. When upgrading an old document, or reading an old sample, apply these changes:
+
+| old | current |
+| --- | --- |
+| section `RendererFilters` | `TextFilters` |
+| section `TextBlockRenderers` | `TextTreeRenderers` |
+| option `TextBlockRendererKey` | `TextTreeRendererKey` |
+| separator <code>&#124;</code> in the keys of JSON renderers | `:` |
+| `it.vedph.renderer-filter.replace` | `text-filter.str.replacer` |
+| other IDs starting with `it.vedph.renderer-filter.` | `it.vedph.text-filter.str.` |
+| `it.vedph.text-block-renderer.tei-standoff` with options `RowOpen`, `RowClose`, `BlockOpen`, `BlockClose` | `it.vedph.text-tree-renderer.tei-off-linear` with `BlockElements` |
+| fragment ID `TYPE`<code>&#124;</code>`ROLE` + index | `TYPE:ROLE@INDEX` |
