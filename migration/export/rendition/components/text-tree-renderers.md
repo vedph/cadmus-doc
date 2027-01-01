@@ -80,7 +80,7 @@ As each item is rendered as a standalone XML fragment, its first-level elements 
   - `NoItemSource`: true to omit the `source` attribute with the item's ID. This is useful for diagnostic purposes or for resolving links in a filter; if you don't need it, omitting it produces a smaller output.
   - `NoNAttribute`: true to omit the `n` attribute in `app`, `lem`, and `rdg`.
   - `WitDetailAsChild`: true to render `witDetail` (or `note` for authors) as a child of `lem` or `rdg`, rather than as a sibling (which is the recommended option).
-  - `ZeroVariantType`: the value of the `type` attribute to add to `rdg` when it has no text, meaning an omission. If not set, no attribute is added.
+  - `ZeroVariantType`: the value of the `type` attribute to add to `rdg` when its full reading has no text, meaning an omission. If not set, no attribute is added.
   - `AdditionSeparator`: the separator between the text and an [addition](../tei#embedded-apparatus) before or after it. Default is a space; set it to an empty string when additions are parts of words. It is never added when there is already a space.
   - `WitReplacements`: an object used to rename or remove witnesses. Each property is a witness, and its value is its replacement; if this is empty, the witness is ignored. For instance, you can treat `O1` as `O`.
   - `AuthReplacements`: the same for authors.

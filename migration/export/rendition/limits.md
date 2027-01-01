@@ -33,7 +33,11 @@ This page lists the known differences between the concepts described in this doc
 
 ## Stand-off
 
-- **apparatus**: `Subrange` and `GroupId` of apparatus entries are not rendered, whatever the strategy. 📖
+- **apparatus**: `GroupId` of apparatus entries is not rendered, whatever the strategy. 📖
+- **apparatus subranges**, whatever the strategy:
+  - each entry is rendered on its own. So, when a witness has variants for different words in entries of the same fragment, it is listed in more readings, and each of them has only one of its variants.
+  - a subrange which is not valid (e.g. `x` or `3-2`) or exceeds the annotated text is ignored without warnings, and the entry is treated as referring to the whole text.
+  - the subrange of an entry which is just a note is not rendered.
 - text and layers are always in separate documents.
 
 ## Other
