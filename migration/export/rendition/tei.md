@@ -178,6 +178,7 @@ When the only layer to render is a critical apparatus, we can embed it in the te
   - replacing the word with `a` gives `a nominibus dubiis`;
   - adding `incipit` before it gives `incipit de nominibus dubiis`;
   - omitting it gives `nominibus dubiis`. This is not an empty reading, so it does not get the type for omissions (`ZeroVariantType`).
+- the tag of an entry is rendered with `type`. For omissions, when `ZeroVariantType` is set, this is the `type` and the tag is the `subtype`.
 - when a witness has variants for different words in more entries of the same fragment, they are [combined](#combined-readings) in a single `rdg`.
 - witnesses are rendered with attribute `wit`, and authors with attribute `resp`. In both cases each value is prefixed by `#`, so that the output refers to identifiers defined elsewhere (typically in the TEI header, which you can add to the template for the document's head).
 - annotations about each witness are rendered with `witDetail`, and those about each author with `note`, as in TEI `witDetail` is only for witnesses. Both use `target` to point to their `lem` or `rdg`.
