@@ -1,5 +1,5 @@
 ---
-title: "Rendition Architecture" 
+title: "Rendition Architecture"
 layout: default
 parent: Rendition
 nav_order: 1
@@ -69,23 +69,23 @@ Data is thus processed one item after another. Each item is handled by an **item
 4. if the item's group differs from the previous item's group, the composer is notified, so that it can e.g. change its output file.
 5. according to the rendering type, textual or non-textual, two different branches are followed. Layered texts require a more complex pipeline, because additional logic is required to flatten multiple layers of structured annotations into some target format, like TEI, HTML, etc.
 
->⚙️ Technically, the item composer (`IItemComposer`) is a very flexible component as rendition requirements vary a lot across projects. One or more composers are created by a rendering factory (`CadmusRenderingFactory`), which can instantiate and configure context suppliers, text tree filters, text filters, JSON renderers for each part, text part flatteners, text tree renderers, and item composers themselves. All these components are configured in an external JSON document. The logic in each composer can be totally custom: the composer receives an item with its parts, and writes one or more text-based outputs representing its rendition. The standard Cadmus API contains this JSON configuration document in its `wwwroot/preview-profile.json` file, but it does not include a composer because it is used only to preview parts in the UI; anyway, it can be extended per-project to provide full export functionality based on item composers, whether they write to file system, RAM, etc.
+> ⚙️ Technically, the item composer (`IItemComposer`) is a very flexible component as rendition requirements vary a lot across projects. One or more composers are created by a rendering factory (`CadmusRenderingFactory`), which can instantiate and configure context suppliers, text tree filters, text filters, JSON renderers for each part, text part flatteners, text tree renderers, and item composers themselves. All these components are configured in an external JSON document. The logic in each composer can be totally custom: the composer receives an item with its parts, and writes one or more text-based outputs representing its rendition. The standard Cadmus API contains this JSON configuration document in its `wwwroot/preview-profile.json` file, but it does not include a composer because it is used only to preview parts in the UI; anyway, it can be extended per-project to provide full export functionality based on item composers, whether they write to file system, RAM, etc.
 
 ### Stages and Data
 
 Each stage has a well-defined input and output. This is what allows replacing a single component without touching the others:
 
-| # | stage | component | input | output |
-| --- | --- | --- | --- | --- |
-| 1 | collect | `IItemIdCollector` | filters | item IDs |
-| 2 | supply context | `ICadmusRendererContextSupplier` | context with item | more metadata in context |
-| 3 | flatten | `ITextPartFlattener` | text part, layer parts | text and ranges (`AnnotatedTextRange`) |
-| 4 | build tree | `CadmusTextTreeBuilder` | text and ranges | linear tree of `ExportedSegment` |
-| 5 | filter tree | `ITextTreeFilter` (0-N) | tree | tree |
-| 6 | render tree | `ICadmusTextTreeRenderer` | tree, context | string |
-| 7 | render JSON | `IJsonRenderer` | JSON, context, optional tree | string |
-| 8 | filter output | `ITextFilter` (0-N, for each renderer) | any text object, context | any text object |
-| 9 | compose | `IItemComposer` | item | one or more text flows |
+| #   | stage          | component                              | input                        | output                                 |
+| --- | -------------- | -------------------------------------- | ---------------------------- | -------------------------------------- |
+| 1   | collect        | `IItemIdCollector`                     | filters                      | item IDs                               |
+| 2   | supply context | `ICadmusRendererContextSupplier`       | context with item            | more metadata in context               |
+| 3   | flatten        | `ITextPartFlattener`                   | text part, layer parts       | text and ranges (`AnnotatedTextRange`) |
+| 4   | build tree     | `CadmusTextTreeBuilder`                | text and ranges              | linear tree of `ExportedSegment`       |
+| 5   | filter tree    | `ITextTreeFilter` (0-N)                | tree                         | tree                                   |
+| 6   | render tree    | `ICadmusTextTreeRenderer`              | tree, context                | string                                 |
+| 7   | render JSON    | `IJsonRenderer`                        | JSON, context, optional tree | string                                 |
+| 8   | filter output  | `ITextFilter` (0-N, for each renderer) | any text object, context     | any text object                        |
+| 9   | compose        | `IItemComposer`                        | item                         | one or more text flows                 |
 
 Stages 3-6 are used for texts only; stage 7 is used for any other data, and for the layers of a text in [stand-off](tei#stand-off-notation) output. The composer (9) is not really the last stage: rather, it runs stages 2-8 for each item, and writes their results.
 
@@ -171,7 +171,7 @@ que bixit
 annos XX
 ```
 
->Assume that this is a funerary inscription, with the deceased person's name at the beginning, following by this relative clause about the age. We are focusing on just 4 words to keep the example very simple. Also, note the forms `que`=`quae`, and `bixit`=`vixit`, reflecting the evolution of the language at that time.
+> Assume that this is a funerary inscription, with the deceased person's name at the beginning, following by this relative clause about the age. We are focusing on just 4 words to keep the example very simple. Also, note the forms `que`=`quae`, and `bixit`=`vixit`, reflecting the evolution of the language at that time.
 
 Let us say that there are 3 annotation layers on top of this base text:
 
@@ -183,7 +183,7 @@ Let us say that there are 3 annotation layers on top of this base text:
 - **comment** layer part:
   - fragment 0 on `bixit annos` (`1.2-2.1`), about the rarer usage of accusative ("annos") instead of the more common ablative ("annis") in this expression.
 
->💡 Remember that in the Cadmus model a _layer part_ is a collection of specialized annotation models named _fragments_. Each fragment is linked to any specific segment of the base text. For instance, in a critical apparatus you might have two variants for the word `illud` chosen in the reconstructed critical text: `illuc` and `illic`. In the apparatus model, this would be a single fragment linked to `illud`, with 2 entries representing variants.
+> 💡 Remember that in the Cadmus model a _layer part_ is a collection of specialized annotation models named _fragments_. Each fragment is linked to any specific segment of the base text. For instance, in a critical apparatus you might have two variants for the word `illud` chosen in the reconstructed critical text: `illuc` and `illic`. In the apparatus model, this would be a single fragment linked to `illud`, with 2 entries representing variants.
 
 In this example we are going to render all these layers. We thus need to segment the base text so that we can link to each segment one or more fragments, whatever the layer they come from. Starting from this stage, we have 7 steps to get to our desired rendition, whatever its target format.
 
@@ -207,7 +207,7 @@ The resulting **segments** collected from all the layers are:
 3. indexes 2-4 for `qu[e b]ixit`: fragment ID=`it.vedph.token-text-layer:fr.it.vedph.epi-ligatures@0`;
 4. indexes 4-14 for `[bixit|annos]`: fragment ID=`it.vedph.token-text-layer:fr.it.vedph.comment@0`.
 
->Links to each layer's fragment are made via these fragment identifiers, built by concatenating the layer part type ID (`it.vedph.token-text-layer`) with its role ID (e.g. `fr.it.vedph.orthography`), separated by a colon, followed by `@` and the index of the fragment in the layer's fragments array.
+> Links to each layer's fragment are made via these fragment identifiers, built by concatenating the layer part type ID (`it.vedph.token-text-layer`) with its role ID (e.g. `fr.it.vedph.orthography`), separated by a colon, followed by `@` and the index of the fragment in the layer's fragments array.
 
 Each of these segments is a text **range** (`AnnotatedTextRange`), with this model:
 
@@ -217,7 +217,7 @@ Each of these segments is a text **range** (`AnnotatedTextRange`), with this mod
 
 At this stage we have a string with the text on one side, and a bunch of freely overlapping segments referring to it on the other side. We are just saying that for that text, various portions of it are linked to various annotations, whatever their type, and without caring if the portions overlap.
 
->Each type of text part requires its own flattener, because each has its own coordinates system. Out of the box there is a flattener for token-based texts only.
+> Each type of text part requires its own flattener, because each has its own coordinates system. Out of the box there is a flattener for token-based texts only.
 
 We have thus collected all the annotations from their layers into one set; now we must find a way for representing all of them in a linear way, as an annotated text, even if they refer to many different and often overlapping portions of it.
 
@@ -280,7 +280,7 @@ Each **node** (`TreeNode<ExportedSegment>`) has an ID (here the ordinal number o
 
 🏁 The **end of line** is marked by a feature named `eol-tail`: its presence means that the node's text was followed by a line end (LF) in the original text. Only the presence of the feature matters, not its value.
 
->A payload does not include the data of its annotations, but only the identifiers of their fragments. The component which needs these data parses the fragment ID, and gets the fragment from the item, which is found in the rendering context (or, for tree filters, is received as their source argument). This keeps the tree light and independent from the models of each layer.
+> A payload does not include the data of its annotations, but only the identifiers of their fragments. The component which needs these data parses the fragment ID, and gets the fragment from the item, which is found in the rendering context (or, for tree filters, is received as their source argument). This keeps the tree light and independent from the models of each layer.
 
 So the tree is:
 
@@ -295,7 +295,7 @@ root --> 1[qu]
 5 --> 6[_XX]
 ```
 
->The tree structure may seem an overcomplication when dealing with a single linear branch, but it is useful when rendering more complex data. For instance, we might be able to transform a linear tree into a binary branching tree, and adopt a parallel segmentation strategy, like in [this example](samples/tei-simple-ps).
+> The tree structure may seem an overcomplication when dealing with a single linear branch, but it is useful when rendering more complex data. For instance, we might be able to transform a linear tree into a binary branching tree, and adopt a parallel segmentation strategy, like in [this example](samples/tei-simple-ps).
 
 Note that here a node contains text with a LF character, which is used to mark the end of the original line. Typically this is adjusted in the next step so that such nodes are split.
 
@@ -317,7 +317,7 @@ root --> 1[qu]
 
 Note that here the `ixit/annos` node has been split into two nodes, `ixit` and `annos`; the first of them has also been marked as terminated by an end-of-line (`eol-tail`).
 
->⚠️ Both the nodes resulting from the split keep the ID and the payload of the source node. So, after this filter node IDs are no longer unique.
+> ⚠️ Both the nodes resulting from the split keep the ID and the payload of the source node. So, after this filter node IDs are no longer unique.
 
 At this stage filters can also introduce branching. See the [reference](components/text-tree-filters) for all the builtin filters, and [parallel segmentation](samples/tei-simple-ps) for an example.
 
@@ -347,7 +347,7 @@ Here `ITEMID` is the GUID of the item. Note that `ixit` and `annos` have differe
 
 ▶️ (7) **apply text filters** (`ITextFilter`): optionally, the result of the renderer passes through the filters attached to it in the configuration, in their order. Despite their name, these filters can work on any type of object representing a text: a string, a string builder, an XML element, etc. When a filter requires a type different from the one it receives, an _adapter_ converts it. In Cadmus the final result is always a string.
 
->Filters are applied by the renderer itself to its own result, i.e. to the rendition of a single item or part, and never to the whole output document.
+> Filters are applied by the renderer itself to its own result, i.e. to the rendition of a single item or part, and never to the whole output document.
 
 ### Composing Output
 

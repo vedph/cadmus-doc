@@ -72,4 +72,33 @@ If the item has no apparatus layer the tree is not changed.
 
 - 🔑 `it.vedph.text-tree-filter.composite`
 
-Each subtree root has a feature named `sub-id` with its identifier. The inner filter is set by code (property `Component`); so, this filter can't be used in a configuration. It is used by [GVE](https://vedph.github.io/gve-doc/), where each subtree is a version of the text.
+Each subtree root has a feature named `sub-id` with its identifier. The inner filter is another filter of the configuration:
+
+- ⚙️ options:
+  - `InnerKey`: the key of the filter to apply to each subtree, among those in `TextTreeFilters`. This is required. If that filter is disabled, the composite filter has no effect.
+
+For instance, here the composer uses filter `versions`, which splits the lines of each subtree:
+
+```json
+{
+  "TextTreeFilters": [
+    {
+      "Keys": "block-linear",
+      "Id": "it.vedph.text-tree-filter.block-linear"
+    },
+    {
+      "Keys": "versions",
+      "Id": "it.vedph.text-tree-filter.composite",
+      "Options": {
+        "InnerKey": "block-linear"
+      }
+    }
+  ]
+}
+```
+
+To apply more filters, define a composite for each of them, and list their keys in the composer.
+
+In Cadmus no builtin component outputs more trees under the same root, so this filter is useful only with your own components. In the same way, you can create a composite renderer, which renders each subtree with its inner renderer and arranges the results: derive it from `CompositeTextTreeRenderer<string>`, implement `ICadmusTextTreeRenderer`, and set its `InnerKey` in the configuration.
+
+The composite filter is used by [GVE](https://vedph.github.io/gve-doc/), where each subtree is a version of the text.

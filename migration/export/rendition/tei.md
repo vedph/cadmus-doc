@@ -1,5 +1,5 @@
 ---
-title: "TEI Strategies" 
+title: "TEI Strategies"
 layout: default
 parent: Rendition
 nav_order: 3
@@ -15,6 +15,8 @@ nav_order: 3
     - [Identifiers](#identifiers)
     - [Linking Layers to Text](#linking-layers-to-text)
   - [Embedded Apparatus](#embedded-apparatus)
+    - [Combined Readings](#combined-readings)
+    - [Entries Crossing Lines](#entries-crossing-lines)
   - [Parallel Segmentation](#parallel-segmentation)
 
 The components used to export Cadmus data into some markup language (typically XML) are grouped under the `Cadmus.Export.ML` assembly. These rely on the general purpose export components, and add logic targeted to build a full-fledged output for third parties (e.g. TEI).
@@ -25,11 +27,11 @@ This page explains the strategies available for TEI, and the concepts behind the
 
 The same source data can be projected into different TEI flavors. The stages up to the flattened text tree are always the same: what changes is how we filter the tree, and how we render it.
 
-| strategy | layers | tree filters | tree renderer | composer |
-| --- | --- | --- | --- | --- |
-| [stand-off](#stand-off-notation) | any number | block linear | [`tei-off-linear`](components/text-tree-renderers#tei-stand-off-linear), plus a [JSON renderer](components/json-renderers) for each layer | [`tei-standoff.fs`](components/composers#fsteioffitemcomposer) |
-| [embedded apparatus](#embedded-apparatus) | apparatus only | block linear | [`tei-app-linear`](components/text-tree-renderers#tei-apparatus-linear) | [`tei.fs`](components/composers#fsteiitemcomposer) |
-| [parallel segmentation](#parallel-segmentation) | apparatus only | block linear | [`tei-app-parallel`](components/text-tree-renderers#tei-apparatus-parallel) | [`tei.fs`](components/composers#fsteiitemcomposer) |
+| strategy                                        | layers         | tree filters | tree renderer                                                                                                                             | composer                                                       |
+| ----------------------------------------------- | -------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| [stand-off](#stand-off-notation)                | any number     | block linear | [`tei-off-linear`](components/text-tree-renderers#tei-stand-off-linear), plus a [JSON renderer](components/json-renderers) for each layer | [`tei-standoff.fs`](components/composers#fsteioffitemcomposer) |
+| [embedded apparatus](#embedded-apparatus)       | apparatus only | block linear | [`tei-app-linear`](components/text-tree-renderers#tei-apparatus-linear)                                                                   | [`tei.fs`](components/composers#fsteiitemcomposer)             |
+| [parallel segmentation](#parallel-segmentation) | apparatus only | block linear | [`tei-app-parallel`](components/text-tree-renderers#tei-apparatus-parallel)                                                               | [`tei.fs`](components/composers#fsteiitemcomposer)             |
 
 - use stand-off when you have many layers, whose annotations may overlap. It's the only strategy preserving all of them.
 - use embedded apparatus when all what you need is a text with its critical apparatus, and you want the output to be compact and easy to read.
@@ -105,7 +107,7 @@ Thus, the text segmentation is `qu|e| |b|ixit annos| XX`, defining 6 segments, v
 
 The only component here depending on the type of text part is the one converting the coordinates of each layer into positions in the text: the text part flattener (`ITextPartFlattener`). As you may recall, in Cadmus there is no single text part; currently there are two, one for token-based texts, and another for tile-based texts; but, as for any other part, types are open. So, for each text part type you can have a corresponding flattener. Currently the builtin [flattener](components/flatteners) is for token-based texts; for tile-based texts you should provide your own.
 
->See the [architecture](architecture#building-trees) page for a detailed description of how ranges are collected, merged, and converted into a tree. In older versions segments were named "text blocks", and were grouped into rows rather than being the nodes of a tree.
+> See the [architecture](architecture#building-trees) page for a detailed description of how ranges are collected, merged, and converted into a tree. In older versions segments were named "text blocks", and were grouped into rows rather than being the nodes of a tree.
 
 ### Identifiers
 
@@ -138,23 +140,23 @@ The text and all its layers must use the same identifiers. So, these are assigne
 
 Any renderer can get this table from the context, via `GetFragmentLinks(tree)`. The text renderer uses it to add a `seg` with its `xml:id`, and the composer uses it to provide each layer with pointers to the text. For our sample text:
 
-| fragment | segments | text |
-| --- | --- | --- |
-| orthography `@0` | `seg1` | `e` |
-| orthography `@1` | `seg3` | `b` |
-| paleography `@0` | `seg1`, `seg2`, `seg3` | `e b` |
-| comment `@0` | `seg3`, `seg4`, `seg5` | `bixit annos` |
+| fragment         | segments               | text          |
+| ---------------- | ---------------------- | ------------- |
+| orthography `@0` | `seg1`                 | `e`           |
+| orthography `@1` | `seg3`                 | `b`           |
+| paleography `@0` | `seg1`, `seg2`, `seg3` | `e b`         |
+| comment `@0`     | `seg3`, `seg4`, `seg5` | `bixit annos` |
 
 Here `ixit annos` has two segments because it crosses the end of a line.
 
 The layer parts are then rendered via a set of JSON renderers, one for each layer type. Layers without a renderer are ignored, and do not even produce segments in the text: so, you choose the layers to export by configuring their renderers. Before passing the layer part's JSON code to its renderer, the composer adds these properties to each of its fragments:
 
-| property | value | example |
-| --- | --- | --- |
-| `_key` | the fragment ID | `it.vedph.token-text-layer:fr.it.vedph.comment@0` |
-| `_target` | pointers to all the segments | `base-text.xml#seg3 base-text.xml#seg4 base-text.xml#seg5` |
-| `_from` | pointer to the first (or unique) segment | `base-text.xml#seg3` |
-| `_to` | pointer to the last segment, only when there is more than one | `base-text.xml#seg5` |
+| property  | value                                                         | example                                                    |
+| --------- | ------------------------------------------------------------- | ---------------------------------------------------------- |
+| `_key`    | the fragment ID                                               | `it.vedph.token-text-layer:fr.it.vedph.comment@0`          |
+| `_target` | pointers to all the segments                                  | `base-text.xml#seg3 base-text.xml#seg4 base-text.xml#seg5` |
+| `_from`   | pointer to the first (or unique) segment                      | `base-text.xml#seg3`                                       |
+| `_to`     | pointer to the last segment, only when there is more than one | `base-text.xml#seg5`                                       |
 
 Pointers include the name of the text file, because each layer is in its own file. You can change this part with the `TextUri` option of the [composer](components/composers#fsteioffitemcomposer).
 

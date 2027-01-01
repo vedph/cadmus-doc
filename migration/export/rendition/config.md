@@ -1,5 +1,5 @@
 ---
-title: "Rendering Configuration" 
+title: "Rendering Configuration"
 layout: default
 parent: Rendition
 nav_order: 2
@@ -50,17 +50,21 @@ For most of the sections, the key is an arbitrary string, whose scope is the con
 
 These options are not defined by components, but are handled by the factory to connect components to each other:
 
-| section | option | refers to |
-| --- | --- | --- |
-| `JsonRenderers` | `FilterKeys` (array) | `TextFilters` |
-| `TextTreeRenderers` | `FilterKeys` (array) | `TextFilters` |
-| `ItemComposers` | `ContextSupplierKeys` (array) | `ContextSuppliers` |
-| `ItemComposers` | `TextPartFlattenerKey` | `TextPartFlatteners` |
-| `ItemComposers` | `TextTreeFilterKeys` (array) | `TextTreeFilters` |
-| `ItemComposers` | `TextTreeRendererKey` | `TextTreeRenderers` |
-| `ItemComposers` | `JsonRendererKeys` (array) | `JsonRenderers` |
+| section             | option                        | refers to            |
+| ------------------- | ----------------------------- | -------------------- |
+| `JsonRenderers`     | `FilterKeys` (array)          | `TextFilters`        |
+| `TextTreeRenderers` | `FilterKeys` (array)          | `TextFilters`        |
+| `TextTreeRenderers` | `InnerKey` (composites only)  | `TextTreeRenderers`  |
+| `TextTreeFilters`   | `InnerKey` (composites only)  | `TextTreeFilters`    |
+| `ItemComposers`     | `ContextSupplierKeys` (array) | `ContextSuppliers`   |
+| `ItemComposers`     | `TextPartFlattenerKey`        | `TextPartFlatteners` |
+| `ItemComposers`     | `TextTreeFilterKeys` (array)  | `TextTreeFilters`    |
+| `ItemComposers`     | `TextTreeRendererKey`         | `TextTreeRenderers`  |
+| `ItemComposers`     | `JsonRendererKeys` (array)    | `JsonRenderers`      |
 
 Also, the `LayerKeys` option of `ItemComposers` [selects the layers](components/composers#common-options) to include in the output. Its keys do not refer to other sections, but to the layers of the items.
+
+A _composite_ filter or renderer wraps another component of the same section, whose key is in its `InnerKey` option: see the [composite filter](components/text-tree-filters#composite). The inner component can be a composite too, but it cannot directly or indirectly include itself.
 
 Filters are applied in the order of their keys: text tree filters in that of `TextTreeFilterKeys`, and text filters in that of `FilterKeys`. The order of their definitions is not relevant. ⚠️ Up to version 18.2.1, text filters were instead applied in the order of their definitions in `TextFilters`. So, the configuration is a graph of components:
 
@@ -74,31 +78,34 @@ composer --> trenderer[text tree renderer]
 composer --> jrenderers[JSON renderers]
 trenderer --> filters[text filters]
 jrenderers --> filters
+tfilters -. composite .-> tfilters
+trenderer -. composite .-> trenderer
 collector[item ID collector]
 ```
 
 A wrong reference is an error, raised when a component is requested from the factory (e.g. when starting an export):
 
 - **unknown key**: a component refers to a key which is not defined in the corresponding section;
-- **unknown ID**: the `Id` of a component is missing, or it does not belong to any of the [available components](#available-components).
+- **unknown ID**: the `Id` of a component is missing, or it does not belong to any of the [available components](#available-components);
+- **wrong composite**: a composite component has no `InnerKey`, or it includes itself.
 
 The message tells which key or ID was not found, and where. Two cases are not errors:
 
 - a component with `"IsDisabled": true` among its properties (next to `Keys` and `Id`) is ignored by those referring to it, when it is a filter, a context supplier, or a flattener. So, you can temporarily turn it off without removing its key everywhere.
 - a part type without a JSON renderer or a flattener just has no preview.
 
->Up to version 18.2.1, a component which could not be found was just ignored, except for text filters. So, an old configuration which seemed to work might now raise an error: this means that one of its components had no effect. Fix its key or ID, add its [assembly](develop#adding-assemblies), or remove it.
+> Up to version 18.2.1, a component which could not be found was just ignored, except for text filters. So, an old configuration which seemed to work might now raise an error: this means that one of its components had no effect. Fix its key or ID, add its [assembly](develop#adding-assemblies), or remove it.
 
 ## Available Components
 
 The factory can only find the components in the assemblies registered by its host application:
 
-| assembly | components | CLI tool | API (previews) |
-| --- | --- | --- | --- |
-| `Cadmus.Export` | all those without `tei`, unless listed below | ✅ | ✅ |
-| `Cadmus.Export.ML` | TEI composers and renderers | ✅ | ❌ |
-| `Proteus.Rendering` | tree filters: block linear, merge linear, composite | ✅ | ✅ |
-| `Proteus.Text`, `Proteus.Text.Xml` | text filters: replacer and other Proteus text filters | ✅ | ✅ |
+| assembly                           | components                                            | CLI tool | API (previews) |
+| ---------------------------------- | ----------------------------------------------------- | -------- | -------------- |
+| `Cadmus.Export`                    | all those without `tei`, unless listed below          | ✅       | ✅             |
+| `Cadmus.Export.ML`                 | TEI composers and renderers                           | ✅       | ❌             |
+| `Proteus.Rendering`                | tree filters: block linear, merge linear, composite   | ✅       | ✅             |
+| `Proteus.Text`, `Proteus.Text.Xml` | text filters: replacer and other Proteus text filters | ✅       | ✅             |
 
 All of these, except for `Cadmus.Export.ML`, are always registered by the factory (up to version 18.2.1, this was true only for `Cadmus.Export`). To use other components, like your own, you need a custom factory provider, which is a small plugin: see [adding assemblies](develop#adding-assemblies). In the CLI tool, its tag is the value of option `-p`.
 
@@ -155,7 +162,7 @@ As a sample, consider this configuration:
       "Keys": "it.vedph.token-text",
       "Id": "it.vedph.json-renderer.null",
       "Options": {
-        "FilterKeys": [ "thes-filter", "rep-filter", "md-filter" ]
+        "FilterKeys": ["thes-filter", "rep-filter", "md-filter"]
       }
     },
     {
@@ -212,13 +219,13 @@ As a sample, consider this configuration:
 
 The names used in the configuration changed over time. When upgrading an old document, or reading an old sample, apply these changes:
 
-| old | current |
-| --- | --- |
-| section `RendererFilters` | `TextFilters` |
-| section `TextBlockRenderers` | `TextTreeRenderers` |
-| option `TextBlockRendererKey` | `TextTreeRendererKey` |
-| separator <code>&#124;</code> in the keys of JSON renderers | `:` |
-| `it.vedph.renderer-filter.replace` | `text-filter.str.replacer` |
-| other IDs starting with `it.vedph.renderer-filter.` | `it.vedph.text-filter.str.` |
+| old                                                                                                       | current                                                           |
+| --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| section `RendererFilters`                                                                                 | `TextFilters`                                                     |
+| section `TextBlockRenderers`                                                                              | `TextTreeRenderers`                                               |
+| option `TextBlockRendererKey`                                                                             | `TextTreeRendererKey`                                             |
+| separator <code>&#124;</code> in the keys of JSON renderers                                               | `:`                                                               |
+| `it.vedph.renderer-filter.replace`                                                                        | `text-filter.str.replacer`                                        |
+| other IDs starting with `it.vedph.renderer-filter.`                                                       | `it.vedph.text-filter.str.`                                       |
 | `it.vedph.text-block-renderer.tei-standoff` with options `RowOpen`, `RowClose`, `BlockOpen`, `BlockClose` | `it.vedph.text-tree-renderer.tei-off-linear` with `BlockElements` |
-| fragment ID `TYPE`<code>&#124;</code>`ROLE` + index | `TYPE:ROLE@INDEX` |
+| fragment ID `TYPE`<code>&#124;</code>`ROLE` + index                                                       | `TYPE:ROLE@INDEX`                                                 |

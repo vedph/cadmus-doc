@@ -8,17 +8,12 @@ nav_order: 9
 # Current Limits
 
 - [Current Limits](#current-limits)
-  - [Configuration](#configuration)
   - [Text Tree](#text-tree)
   - [Embedded Apparatus](#embedded-apparatus)
   - [Stand-off](#stand-off)
   - [Other](#other)
 
 This page lists the known differences between the concepts described in this documentation and their implementation in version 18.2.1. All of these were checked by running the code, except for those marked with 📖, which result from reading it only.
-
-## Configuration
-
-- **composite filter**: it cannot be used from JSON, because there is no way of specifying its inner component. 📖
 
 ## Text Tree
 
